@@ -117,9 +117,13 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
   - Kreuzchen – Mini-Kreuzworträtsel 5x5. Wörter und Hinweise stehen von Hand
     im Erzeugerskript; die Gitter sucht es sich daraus zusammen.
   - Klötzchen – Formen auf ein 8x8-Brett legen, volle Reihen und Spalten
-    räumen (nach dem Vorbild von Block Blast). Jede Form wird gleich
-    wahrscheinlich und ohne Blick aufs Brett gezogen; `npm run check:blocks`
-    zählt die Verteilung nach. Daran nichts "Hilfreiches" drehen.
+    räumen (nach dem Vorbild von Block Blast). Jede Form wird nach einem
+    festen Gewicht und ohne Blick aufs Brett gezogen – kleine Formen öfter,
+    große seltener; die Gewichte stehen bei `GRUNDFORMEN` in `logic.ts`.
+    `npm run check:blocks` zählt die Verteilung nach. Daran nichts
+    "Hilfreiches" drehen, das aufs Brett schaut. Wer zwei Linien auf einmal
+    räumt, bekommt ein Neu-Ziehen; drei Linien oder jede dritte Kombo-Stufe
+    bringen eine Bombe (räumt 3x3).
 
   Die drei Logikspiele folgen demselben Muster: Der Erzeuger nimmt nur Rätsel
   auf, die ein Solver ohne Raten löst. Derselbe Solver steht im Regelkern des

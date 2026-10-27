@@ -4,12 +4,15 @@
  *   npm run check:blocks
  *
  * Der wichtigste Teil ist die Verteilung: Das Spiel verspricht, dass jede Form
- * gleich oft kommt, ganz gleich, wie es auf dem Brett aussieht. Das wird hier
- * nachgezählt – einmal frei gezogen, einmal nur in Lagen, in denen es eng ist.
+ * mit ihrem festen Anteil kommt, ganz gleich, wie es auf dem Brett aussieht.
+ * Das wird hier nachgezählt – einmal frei gezogen, einmal nur in Lagen, in
+ * denen es eng ist.
  * Schöbe der Kern heimlich passende oder unpassende Formen zu, fiele es in
  * der zweiten Zählung auf.
  */
 import {
+  ANTEILE,
+  EXTRA_MAX,
   FARBEN,
   FORMEN,
   GROESSE,
@@ -20,10 +23,12 @@ import {
   legen,
   masse,
   neuePartie,
+  neuZiehen,
   normieren,
   passt,
   raeumPunkte,
   sichererZufall,
+  sprengen,
   ziehen,
   type Partie,
   type Zelle,
@@ -76,17 +81,29 @@ pruefe(
 // ---------------------------------------------------------- Verteilung
 
 /**
- * Chi-Quadrat gegen die Gleichverteilung. Bei 36 Freiheitsgraden liegt die
- * Schwelle für p = 0,001 bei 67,99 – eine ehrliche Quelle reißt sie nur in
- * einem von tausend Läufen.
+ * Chi-Quadrat gegen die erwarteten Anteile, ohne Angabe gleichverteilt. Bei
+ * 36 Freiheitsgraden liegt die Schwelle für p = 0,001 bei 67,99 – eine
+ * ehrliche Quelle reißt sie nur in einem von tausend Läufen.
  */
-function chiQuadrat(zaehler: number[]) {
+function chiQuadrat(zaehler: number[], anteile?: readonly number[]) {
   const summe = zaehler.reduce((a, b) => a + b, 0);
-  const erwartet = summe / zaehler.length;
-  return zaehler.reduce((chi, z) => chi + (z - erwartet) ** 2 / erwartet, 0);
+  return zaehler.reduce((chi, z, i) => {
+    const erwartet = summe * (anteile ? anteile[i] : 1 / zaehler.length);
+    return chi + (z - erwartet) ** 2 / erwartet;
+  }, 0);
 }
 const SCHWELLE_36 = 67.99;
 const SCHWELLE_6 = 22.46;
+
+pruefe('Anteile ergeben zusammen 1', Math.abs(ANTEILE.reduce((a, b) => a + b, 0) - 1) < 1e-9, true);
+pruefe('Kleine Formen kommen öfter als große', anteilNach(1) > anteilNach(9), true);
+const gross = FORMEN.reduce((a, f, i) => a + (f.length >= 5 ? ANTEILE[i] : 0), 0);
+console.log(`        Anteil der Formen ab 5 Feldern: ${(gross * 100).toFixed(1)} %`);
+pruefe('Formen ab 5 Feldern bleiben die Ausnahme', gross < 0.1, true);
+
+function anteilNach(felder: number) {
+  return FORMEN.reduce((a, f, i) => a + (f.length === felder ? ANTEILE[i] : 0), 0);
+}
 
 const index = new Map(FORMEN.map((f, i) => [schluessel(f), i]));
 
@@ -97,9 +114,9 @@ for (let i = 0; i < 370_000; i++) {
   frei[index.get(schluessel(s.zellen))!]++;
   farben[s.farbe - 1]++;
 }
-const chiFrei = chiQuadrat(frei);
-console.log(`        frei gezogen: χ² = ${chiFrei.toFixed(1)}, je Form ${Math.min(...frei)}–${Math.max(...frei)}`);
-pruefe('Formen gleichverteilt (frei gezogen)', chiFrei < SCHWELLE_36, true);
+const chiFrei = chiQuadrat(frei, ANTEILE);
+console.log(`        frei gezogen: χ² = ${chiFrei.toFixed(1)}`);
+pruefe('Formen nach Anteil verteilt (frei gezogen)', chiFrei < SCHWELLE_36, true);
 pruefe('Farben gleichverteilt', chiQuadrat(farben) < SCHWELLE_6, true);
 
 // Ein Grenzfall des Verwerfens: Bei n = 3 ist 2³² nicht teilbar – ohne das
@@ -122,6 +139,13 @@ while (haende < 40_000) {
   partien++;
   while (!p.vorbei) {
     const i = p.hand.findIndex((s) => s !== null && irgendwoPlatz(p.feld, s.zellen));
+    if (i < 0) {
+      // Festgefahren, aber ein Extra ist noch da: erst neu ziehen, sonst sprengen.
+      const belegt = p.feld.flatMap((f, k) => (f > 0 ? [k] : []));
+      const k = belegt[spieler(belegt.length)];
+      p = neuZiehen(p) ?? sprengen(p, k >> 3, k & 7)!.partie;
+      continue;
+    }
     const stueck = p.hand[i]!;
     // Erste passende Stelle in zufälliger Reihenfolge – ein schwacher Spieler,
     // damit das Brett oft voll wird.
@@ -138,11 +162,11 @@ while (haende < 40_000) {
     }
   }
 }
-const chiEng = chiQuadrat(eng);
+const chiEng = chiQuadrat(eng, ANTEILE);
 console.log(
   `        auf vollem Brett: χ² = ${chiEng.toFixed(1)} über ${haende} Hände aus ${partien} Partien`,
 );
-pruefe('Formen gleichverteilt (auch wenn es eng ist)', chiEng < SCHWELLE_36, true);
+pruefe('Formen nach Anteil verteilt (auch wenn es eng ist)', chiEng < SCHWELLE_36, true);
 
 // ---------------------------------------------------------------- Regeln
 
@@ -201,6 +225,71 @@ function partieMit(feld: number[], hand: Partie['hand']): Partie {
   );
 }
 
+// ---------------------------------------------------------------- Extras
+
+{
+  // Zeile 0 und Spalte 0 zugleich: zwei Linien bringen ein Neu-Ziehen.
+  const feld = leer();
+  for (let k = 1; k < GROESSE; k++) {
+    feld[k] = 1;
+    feld[k * GROESSE] = 1;
+  }
+  feld[GROESSE * 7 + 7] = 2;
+  const p = partieMit(feld, [{ zellen: [[0, 0]], farbe: 4 }, { zellen: [[0, 0]], farbe: 1 }, null]);
+  const zug = legen(p, 0, 0, 0, ohneZufall)!;
+  pruefe('Zwei Linien: Neu-Ziehen verdient', zug.verdient, ['neu']);
+  pruefe('Neu-Ziehen liegt bereit', zug.partie.extras, { bombe: 0, neu: 1 });
+
+  const voll = { ...p, extras: { bombe: 0, neu: EXTRA_MAX } };
+  pruefe('Vorrat bleibt gedeckelt', legen(voll, 0, 0, 0, ohneZufall)!.partie.extras?.neu, EXTRA_MAX);
+
+  const neu = neuZiehen(zug.partie, ohneZufall)!;
+  pruefe('Neu-Ziehen verbraucht das Extra', neu.extras, { bombe: 0, neu: 0 });
+  pruefe('Leere Plätze bleiben leer', neu.hand.map((s) => s !== null), [false, true, false]);
+  pruefe('Ohne Extra kein Neu-Ziehen', neuZiehen(neu, ohneZufall), null);
+}
+
+{
+  // Drei Zeilen auf einmal mit einer senkrechten Dreierleiste.
+  const feld = leer();
+  for (let r = 0; r < 3; r++) for (let c = 1; c < GROESSE; c++) feld[r * GROESSE + c] = 1;
+  feld[GROESSE * 7] = 2;
+  const leiste = FORMEN.find((f) => f.length === 3 && masse(f).breite === 1)!;
+  const zug = legen(partieMit(feld, [{ zellen: leiste, farbe: 1 }, null, null]), 0, 0, 0, ohneZufall)!;
+  pruefe('Drei Linien: Bombe verdient', zug.verdient, ['bombe']);
+  pruefe('Ohne Linie nichts verdient', legen(partieMit(leer(), [{ zellen: [[0, 0]], farbe: 1 }, null, null]), 0, 0, 0)!.verdient, []);
+}
+
+{
+  const feld = leer();
+  for (let c = 1; c < GROESSE; c++) feld[c] = 1;
+  feld[GROESSE * 7] = 2;
+  const hand: Partie['hand'] = [{ zellen: [[0, 0]], farbe: 1 }, null, null];
+  const p = (kombo: number) => ({ ...partieMit(feld, hand), kombo, seitRaeumen: 1 });
+  pruefe('Eine Linie ohne Kombo bringt nichts', legen(p(0), 0, 0, 0, ohneZufall)!.verdient, []);
+  pruefe('Kombo ×3: Bombe verdient', legen(p(2), 0, 0, 0, ohneZufall)!.verdient, ['bombe']);
+  pruefe('Kombo ×4: wieder nichts', legen(p(3), 0, 0, 0, ohneZufall)!.verdient, []);
+  pruefe('Kombo ×6: nächste Bombe', legen(p(5), 0, 0, 0, ohneZufall)!.verdient, ['bombe']);
+}
+
+{
+  const feld = leer().map(() => 1);
+  feld[0] = 0;
+  const p = { ...partieMit(feld, [{ zellen: FORMEN[zeile], farbe: 1 }, null, null]), kombo: 2, extras: { bombe: 1, neu: 0 } };
+  pruefe('Festgefahren, aber mit Bombe: noch nicht vorbei', festgefahren(feld, p.hand), true);
+  const zug = sprengen(p, 0, 0)!;
+  pruefe('Bombe in der Ecke räumt 2×2 (eins war schon frei)', zug.geraeumt.length, 3);
+  pruefe('Bombe in der Mitte räumt 3×3', sprengen(p, 4, 4)!.geraeumt.length, 9);
+  pruefe('Bombe verbraucht', zug.partie.extras?.bombe, 0);
+  pruefe('Bombe lässt die Kombo stehen', zug.partie.kombo, 2);
+  pruefe('Bombe bringt keine Punkte', zug.partie.punkte, 0);
+  pruefe('Bombe ins Leere zählt nicht', sprengen({ ...p, feld: leer() }, 4, 4), null);
+  // Fünferleiste passt auch nach der Bombe nicht: drei freie Felder in Zeile 0.
+  pruefe('Ohne Extras und ohne Platz: vorbei', zug.partie.vorbei, true);
+}
+
+pruefe('Alter Stand ohne Extras ist gültig', gueltig({ ...neuePartie(), extras: undefined }), true);
+pruefe('Kaputte Extras nicht', gueltig({ ...neuePartie(), extras: { bombe: -1, neu: 0 } }), false);
 pruefe('Ein frischer Stand ist gültig', gueltig(neuePartie()), true);
 pruefe('Ein kaputter Stand nicht', gueltig({ feld: [1, 2], hand: [] }), false);
 

@@ -3,19 +3,27 @@ import type { GameProps } from '../registry';
 import { useGameSave } from '../../lib/useGameSave';
 import { RegelnKnopf, Spielregeln } from '../../components/Spielregeln';
 import {
+  EXTRA_MAX,
   FORMEN,
   GROESSE,
+  KOMBO_BOMBE,
   KOMBO_LUFT,
   LEER_BONUS,
+  extrasVon,
+  festgefahren,
   gueltig,
   irgendwoPlatz,
   legen,
   masse,
   neuePartie,
+  neuZiehen,
   passt,
+  sprengen,
   wuerdeRaeumen,
+  type Extra,
   type Partie,
   type Stueck,
+  type Zug,
 } from './logic';
 
 export interface BlocksSave {
@@ -52,6 +60,8 @@ interface Raster {
  */
 const ANHEBEN = 1.6;
 
+const EXTRA_SYMBOL: Record<Extra, string> = { bombe: '💣', neu: '🔄' };
+
 export function Blocks({ user, onExit }: GameProps) {
   const { state: save, save: persist, status } = useGameSave<BlocksSave>(user.id, 'blocks', LEER);
 
@@ -61,11 +71,15 @@ export function Blocks({ user, onExit }: GameProps) {
   const [zeigeErgebnis, setZeigeErgebnis] = useState(true);
   const [zeigeStats, setZeigeStats] = useState(false);
   const [zeigeHilfe, setZeigeHilfe] = useState(false);
+  /** Die Bombe ist scharf: Der nächste Tipp aufs Brett zündet sie. */
+  const [zielt, setZielt] = useState(false);
   const brett = useRef<HTMLDivElement>(null);
   const raster = useRef<Raster | null>(null);
 
   const partie = gueltig(save.partie) ? save.partie : null;
   const beste = save.beste ?? 0;
+  const extras = partie ? extrasVon(partie) : null;
+  const steckt = !!partie && !partie.vorbei && festgefahren(partie.feld, partie.hand);
 
   useEffect(() => {
     if (!blitz) return;
@@ -134,6 +148,7 @@ export function Blocks({ user, onExit }: GameProps) {
     const neu = neuePartie();
     setZeigeErgebnis(true);
     setZeigeStats(false);
+    setZielt(false);
     persist((v) => {
       // Eine abgebrochene Partie zählt mit – Punkte gehen ja nie verloren.
       const alt = gueltig(v.partie) && !v.partie.vorbei && v.partie.zuege > 0 ? v.partie : null;
@@ -148,34 +163,64 @@ export function Blocks({ user, onExit }: GameProps) {
     });
   }, [persist]);
 
+  const uebernehmen = useCallback(
+    (neu: Partie) => {
+      const fertig = neu.vorbei;
+      if (fertig) setZeigeErgebnis(true);
+      persist((v) => ({
+        ...v,
+        partie: neu,
+        rekord: fertig && neu.punkte > (v.beste ?? 0),
+        beste: fertig ? Math.max(v.beste ?? 0, neu.punkte) : (v.beste ?? 0),
+        partien: (v.partien ?? 0) + (fertig ? 1 : 0),
+      }));
+    },
+    [persist],
+  );
+
+  const blitzen = (zug: Zug) => {
+    if (zug.geraeumt.length > 0)
+      setBlitz({ felder: new Map(zug.geraeumt.map((g) => [g.feld, g.farbe])), nr: Date.now() });
+  };
+
   const ablegen = useCallback(
     (index: number) => {
       if (!partie || !ziel) return;
       const zug = legen(partie, index, ziel.zeile, ziel.spalte);
       if (!zug) return;
 
-      if (zug.geraeumt.length > 0)
-        setBlitz({ felder: new Map(zug.geraeumt.map((g) => [g.feld, g.farbe])), nr: Date.now() });
+      blitzen(zug);
       if (zug.linien > 0) {
         const kombo = zug.partie.kombo > 1 ? ` · Kombo ×${zug.partie.kombo}` : '';
-        setMeldung({ text: `+${zug.gewinn}${kombo}`, nr: Date.now() });
+        const extra = zug.verdient.map((e) => ` · +${EXTRA_SYMBOL[e]}`).join('');
+        setMeldung({ text: `+${zug.gewinn}${kombo}${extra}`, nr: Date.now() });
       }
-
-      const fertig = zug.partie.vorbei;
-      if (fertig) setZeigeErgebnis(true);
-      persist((v) => ({
-        ...v,
-        partie: zug.partie,
-        rekord: fertig && zug.partie.punkte > (v.beste ?? 0),
-        beste: fertig ? Math.max(v.beste ?? 0, zug.partie.punkte) : (v.beste ?? 0),
-        partien: (v.partien ?? 0) + (fertig ? 1 : 0),
-      }));
+      uebernehmen(zug.partie);
     },
-    [partie, persist, ziel],
+    [partie, uebernehmen, ziel],
   );
+
+  const zuenden = (feld: number) => {
+    if (!partie || !zielt) return;
+    const zug = sprengen(partie, Math.floor(feld / GROESSE), feld % GROESSE);
+    // Ins Leere getippt: scharf bleiben, statt die Bombe zu verschwenden.
+    if (!zug) return;
+    setZielt(false);
+    blitzen(zug);
+    uebernehmen(zug.partie);
+  };
+
+  const tauschen = () => {
+    if (!partie) return;
+    const neu = neuZiehen(partie);
+    if (!neu) return;
+    setZielt(false);
+    uebernehmen(neu);
+  };
 
   const greifen = (index: number) => (event: React.PointerEvent<HTMLDivElement>) => {
     if (!partie || partie.vorbei || !partie.hand[index]) return;
+    setZielt(false);
     raster.current = vermessen();
     if (!raster.current) return;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -203,7 +248,15 @@ export function Blocks({ user, onExit }: GameProps) {
         </button>
         <div className="game-bar-title">
           <strong>Klötzchen</strong>
-          <span>{partie ? `${partie.zuege} gelegt` : 'Formen legen, Reihen räumen'}</span>
+          <span aria-live="polite">
+            {zielt
+              ? 'Aufs Brett tippen'
+              : steckt
+                ? 'Nichts passt – Extra nehmen'
+                : partie
+                  ? `${partie.zuege} gelegt`
+                  : 'Formen legen, Reihen räumen'}
+          </span>
         </div>
         <div className="kopf-knoepfe">
           <RegelnKnopf onClick={() => setZeigeHilfe(true)} />
@@ -214,6 +267,29 @@ export function Blocks({ user, onExit }: GameProps) {
       </header>
 
       <div className="klotz-stand">
+        {/* Links neben dem Punktestand, weil rechts die Meldungen aufsteigen –
+            und weil eine eigene Reihe dem Brett Höhe nähme. */}
+        <div className={`klotz-extras${steckt ? ' klotz-extras-gefragt' : ''}`}>
+          <button
+            className={`klotz-extra${zielt ? ' klotz-extra-scharf' : ''}`}
+            disabled={!extras?.bombe || partie?.vorbei}
+            onClick={() => setZielt(!zielt)}
+            aria-label={`Bombe, ${extras?.bombe ?? 0} von ${EXTRA_MAX}`}
+            aria-pressed={zielt}
+          >
+            {EXTRA_SYMBOL.bombe}
+            <span>{extras?.bombe ?? 0}</span>
+          </button>
+          <button
+            className="klotz-extra"
+            disabled={!extras?.neu || partie?.vorbei}
+            onClick={tauschen}
+            aria-label={`Neu ziehen, ${extras?.neu ?? 0} von ${EXTRA_MAX}`}
+          >
+            {EXTRA_SYMBOL.neu}
+            <span>{extras?.neu ?? 0}</span>
+          </button>
+        </div>
         <span className="klotz-beste">👑 {Math.max(beste, partie?.punkte ?? 0)}</span>
         <strong className="klotz-punkte">{partie?.punkte ?? 0}</strong>
         {meldung && (
@@ -224,7 +300,7 @@ export function Blocks({ user, onExit }: GameProps) {
       </div>
 
       <div className="klotz-buehne">
-        <div className="klotz-brett" ref={brett}>
+        <div className={`klotz-brett${zielt ? ' klotz-zielt' : ''}`} ref={brett}>
           {Array.from({ length: GROESSE * GROESSE }, (_, i) => {
             const farbe = partie?.feld[i] ?? 0;
             const klassen = ['klotz-feld'];
@@ -242,7 +318,13 @@ export function Blocks({ user, onExit }: GameProps) {
               zeige = gezogen!.farbe;
             }
             if (zeige > 0) klassen.push(`klotz-farbe-${zeige}`);
-            return <div key={blitz?.felder.has(i) ? `${i}-${blitz.nr}` : i} className={klassen.join(' ')} />;
+            return (
+              <div
+                key={blitz?.felder.has(i) ? `${i}-${blitz.nr}` : i}
+                className={klassen.join(' ')}
+                onClick={zielt ? () => zuenden(i) : undefined}
+              />
+            );
           })}
         </div>
       </div>
@@ -429,7 +511,10 @@ function Regeln() {
         <li>Unten liegen immer drei Formen. Erst wenn alle drei liegen, kommen neue.</li>
         <li>Formen lassen sich nicht drehen – sie liegen so, wie sie kommen.</li>
         <li>Eine volle Reihe oder Spalte verschwindet.</li>
-        <li>Passt keine der übrigen Formen mehr irgendwo hin, ist die Partie vorbei.</li>
+        <li>
+          Passt keine der übrigen Formen mehr irgendwo hin und ist kein Extra mehr übrig, ist die
+          Partie vorbei.
+        </li>
       </ul>
 
       <h3>Punkte</h3>
@@ -443,6 +528,21 @@ function Regeln() {
         <li>Ist das Brett danach ganz leer, gibt es {LEER_BONUS} obendrauf.</li>
       </ul>
 
+      <h3>Extras</h3>
+      <ul>
+        <li>
+          {EXTRA_SYMBOL.neu} Neu ziehen: für zwei Linien auf einmal. Tauscht die Formen, die noch in
+          der Schale liegen, gegen frische.
+        </li>
+        <li>
+          {EXTRA_SYMBOL.bombe} Bombe: für drei Linien auf einmal oder wenn die Kombo ×{KOMBO_BOMBE},
+          ×{KOMBO_BOMBE * 2}, … erreicht. Antippen, dann aufs Brett tippen – sie räumt das Feld und
+          seine Nachbarn, 3×3.
+        </li>
+        <li>Von jedem Extra lassen sich höchstens {EXTRA_MAX} ansparen.</li>
+        <li>Solange noch ein Extra da ist, ist die Partie nicht vorbei.</li>
+      </ul>
+
       <h3>Bedienung</h3>
       <ul>
         <li>Eine Form aus der Schale aufs Brett ziehen. Sie schwebt etwas über dem Finger.</li>
@@ -452,8 +552,9 @@ function Regeln() {
 
       <h3>Ehrlicher Zufall</h3>
       <p>
-        Jede der {FORMEN.length} Formen kommt gleich oft, egal wie das Brett aussieht. Das Spiel hilft
-        nicht, wenn es eng wird, und legt dir auch keine Steine in den Weg.
+        Kleine Formen kommen öfter als große, der 3×3-Block nur selten. Diese Anteile sind fest und
+        hängen nie vom Brett ab: Das Spiel hilft nicht, wenn es eng wird, und legt dir auch keine
+        Steine in den Weg.
       </p>
     </>
   );
