@@ -4,6 +4,7 @@ import { Wordle } from './wordle/Wordle';
 import { mergeSaves as mergeWordle } from './wordle/logic';
 import { WordPuzzle } from './wordpuzzle/WordPuzzle';
 import { Clever } from './clever/Clever';
+import { CleverHochDrei } from './clever3/CleverHochDrei';
 import { Hangman } from './hangman/Hangman';
 import { Intersections } from './intersections/Intersections';
 import { Skyscrapers } from './skyscrapers/Skyscrapers';
@@ -91,6 +92,25 @@ export const GAMES: GameDefinition[] = [
     icon: '🎲',
     accent: '#ff8c42',
     component: Clever,
+    summary: (state) => {
+      const s = state as { laufend?: unknown; beste?: number; partien?: number } | null;
+      if (s?.laufend) return 'Partie läuft';
+      if (!s?.partien) return null;
+      return `${s.partien} Partien · beste ${s.beste ?? 0}`;
+    },
+    bestwert: (state) => {
+      const s = state as { beste?: number; partien?: number } | null;
+      if (!s?.partien) return null;
+      return { wert: s.beste ?? 0, text: `${s.beste ?? 0} Punkte · ${s.partien} Partien` };
+    },
+  },
+  {
+    id: 'clever3',
+    title: 'Clever hoch drei',
+    tagline: 'Würfelspiel, Solo',
+    icon: '🦊',
+    accent: '#2ec4b6',
+    component: CleverHochDrei,
     summary: (state) => {
       const s = state as { laufend?: unknown; beste?: number; partien?: number } | null;
       if (s?.laufend) return 'Partie läuft';

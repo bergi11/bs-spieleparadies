@@ -1,4 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AufgebenFrage,
+  EndKarte,
+  FuchsLeiste,
+  JokerPopup,
+  Kopf as KopfAllgemein,
+  StartKarte,
+  Tisch,
+  WurfBuehne,
+  useWischen,
+  useWurfBuehne,
+} from '../clever-shared/ui';
 import type { GameProps } from '../registry';
 import { useGameSave } from '../../lib/useGameSave';
 import { ANSICHTEN } from './bereiche';
@@ -74,34 +86,14 @@ export function Clever({ user, onExit }: GameProps) {
   const [zurueck, setZurueck] = useState<{ vorher: Laufend; index: number; nachher: Zugstand } | null>(
     null,
   );
-  /**
-   * Zählt jeden Wurf. Die Würfel bekommen die Nummer in ihren React-Key, damit
-   * sie bei einem neuen Wurf neu aufgebaut werden und die Animation anläuft –
-   * sonst wechselt nur lautlos die Zahl.
-   */
-  const [wurfNr, setWurfNr] = useState(0);
-  const gewuerfelt = () => setWurfNr((n) => n + 1);
   /** Die Aktion „Extrawürfel" lässt einen der sechs Würfel der Runde nehmen. */
   const [extraModus, setExtraModus] = useState(false);
   /** Die Aktion „Silber polieren" verändert einen Würfel um ±1. */
   const [polierModus, setPolierModus] = useState(false);
-  /**
-   * Der Wurf läuft in vier Schritten ab: `bereit` wartet auf den Tipp,
-   * `rollt` zeigt die taumelnden Würfel groß, `landet` schiebt sie nach unten,
-   * `fertig` blendet die Bühne aus. Ohne den Tipp fühlt es sich an, als hätte
-   * das Spiel gewürfelt und nicht der Spieler.
-   */
-  const [wurfPhase, setWurfPhase] = useState<'bereit' | 'rollt' | 'landet' | 'fertig'>('fertig');
   const [joker, setJoker] = useState<string[] | null>(null);
   const [fragtAufgeben, setFragtAufgeben] = useState(false);
-  const uhren = useRef<ReturnType<typeof setTimeout>[]>([]);
-  /** Wischen wechselt den Bereich. Beides als Ref: React ist dafür zu langsam. */
-  const wischStart = useRef<{ x: number; y: number } | null>(null);
-  const gewischt = useRef(false);
   /** Zuletzt angesprungene Ziele – daran hängt, ob die Ansicht springen muss. */
   const letzteZiele = useRef<Ziel[]>([]);
-
-  useEffect(() => () => uhren.current.forEach(clearTimeout), []);
 
   /**
    * In der Warteschlange dürfen nur Boni stehen, die sich auch abfragen
@@ -187,6 +179,13 @@ export function Clever({ user, onExit }: GameProps) {
     : laufend.stand.phase === 'passiv'
       ? [...laufend.stand.tablett, ...laufend.stand.passivFelder]
       : laufend.stand.offen;
+
+  const { wurfNr, wurfPhase, gewuerfelt, wuerfeln, spaeter } = useWurfBuehne(buehnenWuerfel.length);
+
+  const wischen = useWischen((richtung) => {
+    const i = BEREICHE.indexOf(bereich);
+    setBereich(BEREICHE[(i + richtung + BEREICHE.length) % BEREICHE.length]);
+  });
 
   /** Ziele für den gerade gewählten Würfel oder den offenen Bonus. */
   const ziele: Ziel[] = useMemo(() => {
@@ -364,24 +363,10 @@ export function Clever({ user, onExit }: GameProps) {
     if (!neue.length) return;
 
     setJoker(neue);
-    uhren.current.push(setTimeout(() => setJoker(null), 2400));
+    spaeter(() => setJoker(null), 2400);
   };
 
   // ------------------------------------------------------- Würfeln
-
-  /** Nach jedem Wurf wartet die Bühne auf den Tipp des Spielers. */
-  useEffect(() => {
-    if (wurfNr === 0) return;
-    setWurfPhase(buehnenWuerfel.length > 0 ? 'bereit' : 'fertig');
-    // Nur der Wurf selbst soll das auslösen, nicht jede Zustandsänderung.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wurfNr]);
-
-  const wuerfeln = () => {
-    setWurfPhase('rollt');
-    uhren.current.push(setTimeout(() => setWurfPhase('landet'), 900));
-    uhren.current.push(setTimeout(() => setWurfPhase('fertig'), 1280));
-  };
 
   const polierEinsetzen = (farbe: Wuerfel['farbe'], richtung: 1 | -1) => {
     if (!laufend) return;
@@ -439,35 +424,14 @@ export function Clever({ user, onExit }: GameProps) {
     return (
       <div className="game">
         <Kopf runde={null} onExit={onExit} />
-        <div className="centered">
-          <div className="card">
-            <h1>Clever 4Ever</h1>
-            <p className="muted">
-              Sechs Runden würfeln, fünf Bereiche füllen. Wer zu früh einen hohen Würfel nimmt,
-              hat für die nächsten Würfe nichts mehr übrig.
-            </p>
-            {save.letzte && (
-              <div className="stat-row">
-                <div className="stat">
-                  <strong>{save.letzte.gesamt}</strong>
-                  <span>zuletzt</span>
-                </div>
-                <div className="stat">
-                  <strong>{save.beste}</strong>
-                  <span>beste</span>
-                </div>
-                <div className="stat">
-                  <strong>{save.partien}</strong>
-                  <span>Partien</span>
-                </div>
-              </div>
-            )}
-            {save.letzte && <p className="hint">„{save.letzte.titel}"</p>}
-            <button className="button" onClick={starten}>
-              {save.partien ? 'Neue Partie' : 'Losspielen'}
-            </button>
-          </div>
-        </div>
+        <StartKarte
+          titel="Clever 4Ever"
+          text="Sechs Runden würfeln, fünf Bereiche füllen. Wer zu früh einen hohen Würfel nimmt, hat für die nächsten Würfe nichts mehr übrig."
+          letzte={save.letzte}
+          beste={save.beste}
+          partien={save.partien}
+          onStart={starten}
+        />
       </div>
     );
   }
@@ -514,37 +478,12 @@ export function Clever({ user, onExit }: GameProps) {
         onAufgeben={() => setFragtAufgeben(true)}
       />
 
-      <FuchsLeiste blatt={blatt} />
+      <CleverFuchsLeiste blatt={blatt} />
 
       {meldung && <div className="toast">{meldung}</div>}
 
       <div className="clever-buehne">
-        <div
-          className="clever-blatt"
-          onPointerDown={(e) => {
-            wischStart.current = { x: e.clientX, y: e.clientY };
-            gewischt.current = false;
-          }}
-          onPointerUp={(e) => {
-            const start = wischStart.current;
-            wischStart.current = null;
-            if (!start) return;
-            const dx = e.clientX - start.x;
-            const dy = e.clientY - start.y;
-            // Deutlich waagerecht und weit genug – sonst war es ein Tipp oder
-            // ein Scrollversuch.
-            if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-            gewischt.current = true;
-            const i = BEREICHE.indexOf(bereich);
-            setBereich(BEREICHE[(i + (dx < 0 ? 1 : -1) + BEREICHE.length) % BEREICHE.length]);
-          }}
-          // Der Tipp am Ende eines Wischers darf kein Feld auslösen.
-          onClickCapture={(e) => {
-            if (!gewischt.current) return;
-            gewischt.current = false;
-            e.stopPropagation();
-          }}
-        >
+        <div className="clever-blatt" {...wischen}>
           <Ansicht blatt={blatt} ziele={ziele} onZiel={zielGewaehlt} />
         </div>
 
@@ -817,209 +756,29 @@ function bonusEinsortieren(l: Laufend, bonus: Bonus): Laufend {
 
 // ------------------------------------------------------------- Bausteine
 
-function Kopf({
-  runde,
-  phase,
-  wurf,
-  onExit,
-  onAufgeben,
-}: {
+/** Kopfzeile mit dem Namen dieses Spiels. */
+function Kopf(props: {
   runde: number | null;
   phase?: string;
   wurf?: number;
   onExit: () => void;
-  /** Nur gesetzt, solange eine Partie läuft. */
   onAufgeben?: () => void;
 }) {
-  return (
-    <header className="game-bar game-bar-clever">
-      <button className="icon-button" onClick={onExit} aria-label="Zurück zum Launchpad">
-        ←
-      </button>
-      <div className="game-bar-title">
-        <strong>Clever 4Ever</strong>
-        {runde !== null && (
-          <span>
-            Runde {runde}/{RUNDEN}
-            {phase === 'aktiv' ? ` · Wurf ${wurf}` : phase === 'passiv' ? ' · Tablett' : ''}
-          </span>
-        )}
-      </div>
-      {onAufgeben ? (
-        <button className="kopf-aktion" onClick={onAufgeben}>
-          Aufgeben
-        </button>
-      ) : (
-        <div style={{ width: '2.75rem' }} />
-      )}
-    </header>
-  );
+  return <KopfAllgemein titel="Clever 4Ever" runden={RUNDEN} {...props} />;
 }
 
 /**
- * Die Füchse. Jeder zählt am Ende so viel wie der schwächste Bereich, deshalb
- * lohnt sich der Blick darauf während der Partie. Noch offene Füchse stehen als
- * Umriss in der Farbe ihres Bereichs da – so sieht man, wo noch etwas zu holen
- * ist.
+ * Die Füchse, aus dem Blatt abgeleitet. Grau hat drei Plätze, einen je
+ * Färbung – ihre Ringe nehmen die Färbung vom Blatt auf, sonst wären die drei
+ * nicht auseinanderzuhalten.
  */
-function FuchsLeiste({ blatt }: { blatt: Blatt }) {
-  const quellen = fuchsQuellen(blatt);
-  const geholt = quellen.filter((q) => q.erreicht).length;
-
-  return (
-    <div className="fuchs-leiste">
-      {quellen.map((q, i) => (
-        <span
-          key={i}
-          className={`fuchs bereich-${q.bereich}${
-            q.schattierung ? ` fuchs-schatten-${q.schattierung}` : ''
-          }${q.erreicht ? ' fuchs-da' : ''}`}
-          title={`${BEREICH_NAME[q.bereich]}${q.schattierung ? ` (${q.schattierung})` : ''}`}
-        >
-          {/* Das Symbol trägt die Ausgrauung, nicht der Kreis – sonst würde
-              der farbige Umriss mit entfärbt. */}
-          <span className="fuchs-bild">🦊</span>
-        </span>
-      ))}
-      <span className="fuchs-zahl">
-        {geholt}/{quellen.length}
-      </span>
-    </div>
-  );
-}
-
-/**
- * Würfelfelder und Tablett. Beides gehört zum Spielstand: die Felder zeigen,
- * wie viele Würfe noch kommen, und in der passiven Phase wird vom Tablett
- * gewählt.
- */
-function Tisch({ stand, verdeckt }: { stand: Zugstand; verdeckt: boolean }) {
-  const felder = [0, 1, 2].map((i) => stand.felder[i]);
-  // In der passiven Phase stehen Tablett und fremde Würfel schon in der
-  // Würfelzeile – hier bliebe nur eine Dopplung.
-  const tablett = stand.phase === 'passiv' ? [] : stand.tablett;
-
-  return (
-    <div className="tisch">
-      <div className="tisch-teil">
-        <span className="tisch-name">Felder</span>
-        <div className="tisch-wuerfel">
-          {felder.map((w, i) =>
-            w === undefined ? (
-              <span key={i} className="mini mini-frei" />
-            ) : w === null ? (
-              <span key={i} className="mini mini-leer">
-                –
-              </span>
-            ) : (
-              <span key={i} className={`mini wuerfel-${w.farbe}`}>
-                {w.wert}
-              </span>
-            ),
-          )}
-        </div>
-      </div>
-
-      {stand.phase !== 'passiv' && (
-      <div className="tisch-teil">
-        <span className="tisch-name">Tablett</span>
-        <div className="tisch-wuerfel">
-          {tablett.length === 0 && <span className="mini mini-frei" />}
-          {/* Während des Wurfs verdeckt: das Tablett gehört bei der passiven
-              Phase zum frischen Wurf und würde ihn sonst vorwegnehmen. */}
-          {tablett.map((w, i) =>
-            verdeckt ? (
-              <span key={i} className="mini mini-frei" />
-            ) : (
-              <span key={i} className={`mini wuerfel-${w.farbe}`}>
-                {w.wert}
-              </span>
-            ),
-          )}
-        </div>
-      </div>
-      )}
-    </div>
-  );
-}
-
-/**
- * Die Würfelbühne über dem Blatt. Erst wartet sie auf den Tipp, dann taumeln
- * die Würfel groß über die Fläche, zuletzt rutschen sie nach unten zu ihrem
- * Platz. Ohne den Tipp fühlt es sich an, als hätte das Spiel gewürfelt.
- */
-function WurfBuehne({
-  wuerfel,
-  phase,
-  onWuerfeln,
-}: {
-  wuerfel: Wuerfel[];
-  phase: 'bereit' | 'rollt' | 'landet';
-  onWuerfeln: () => void;
-}) {
-  if (phase === 'bereit') {
-    return (
-      <button className="wurf-buehne wurf-bereit" onClick={onWuerfeln}>
-        <span className="wurf-symbol">🎲</span>
-        <span className="wurf-text">Tippen zum Würfeln</span>
-      </button>
-    );
-  }
-
-  return (
-    <div className={`wurf-buehne ${phase === 'landet' ? 'wurf-landet' : 'wurf-rollt'}`}>
-      <div className="wurf-wolke">
-        {wuerfel.map((w, i) => (
-          <span
-            key={`${w.farbe}-${i}`}
-            className={`wuerfel wuerfel-gross wuerfel-${w.farbe}`}
-            // Leicht versetzt, damit die Würfel nicht im Gleichschritt fallen.
-            style={{ animationDelay: `${i * 70}ms` }}
-          >
-            {w.wert}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** Kurzer, deutlicher Hinweis auf einen freigeschalteten Joker. */
-/**
- * Rückfrage vor dem Aufgeben. Eine laufende Partie ist schnell eine halbe
- * Stunde Arbeit – die darf kein Fehltipp wegwerfen.
- */
-function AufgebenFrage({ onJa, onNein }: { onJa: () => void; onNein: () => void }) {
-  return (
-    <div className="joker-hof" onClick={onNein}>
-      <div className="joker-karte frage-karte" onClick={(e) => e.stopPropagation()}>
-        <strong>Partie aufgeben?</strong>
-        <span className="muted">
-          Der aktuelle Stand wird verworfen und nicht gewertet.
-        </span>
-        <div className="clever-knoepfe">
-          <button className="button button-ghost" onClick={onNein}>
-            Weiterspielen
-          </button>
-          <button className="button button-warnung" onClick={onJa}>
-            Aufgeben
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function JokerPopup({ namen, onSchliessen }: { namen: string[]; onSchliessen: () => void }) {
-  return (
-    <div className="joker-hof" onClick={onSchliessen}>
-      <div className="joker-karte">
-        <div className="joker-stern">✦</div>
-        <strong>{namen.length > 1 ? 'Joker erhalten' : 'Joker erhalten'}</strong>
-        <span className="joker-namen">{namen.join(' · ')}</span>
-      </div>
-    </div>
-  );
+function CleverFuchsLeiste({ blatt }: { blatt: Blatt }) {
+  const plaetze = fuchsQuellen(blatt).map((q) => ({
+    klasse: `bereich-${q.bereich}${q.schattierung ? ` fuchs-schatten-${q.schattierung}` : ''}`,
+    titel: `${BEREICH_NAME[q.bereich]}${q.schattierung ? ` (${q.schattierung})` : ''}`,
+    erreicht: q.erreicht,
+  }));
+  return <FuchsLeiste plaetze={plaetze} />;
 }
 
 function BereichsLeiste({
@@ -1212,24 +971,11 @@ function Ende({ blatt, onFertig, onExit }: { blatt: Blatt; onFertig: () => void;
   return (
     <div className="game">
       <Kopf runde={null} onExit={onExit} />
-      <div className="centered">
-        <div className="card">
-          <h1>{w.gesamt} Punkte</h1>
-          <p className="hint">„{w.titel}"</p>
-          <div className="stat-row">
-            {BEREICHE.map((b) => (
-              <div className="stat" key={b}>
-                <strong>{w[b]}</strong>
-                <span>{BEREICH_NAME[b]}</span>
-              </div>
-            ))}
-          </div>
-          <p className="muted">Füchse: {w.fuechse} Punkte</p>
-          <button className="button" onClick={onFertig}>
-            Ergebnis speichern
-          </button>
-        </div>
-      </div>
+      <EndKarte
+        wertung={w}
+        bereiche={BEREICHE.map((b) => ({ name: BEREICH_NAME[b], punkte: w[b] }))}
+        onFertig={onFertig}
+      />
     </div>
   );
 }

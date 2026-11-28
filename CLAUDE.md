@@ -143,7 +143,15 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
 - Fertig, aber noch wenig gespielt: Clever 4Ever (Würfelspiel, Solo-Variante).
   Regeln, Blattdaten und die getroffenen Annahmen: `docs/clever-4ever.md`.
   Dazu Galgenmännchen (klassisches Hangman, elf Fehlversuche).
+- Die Clever-Spiele teilen sich Rundenablauf und Oberflächenbausteine über
+  `src/games/clever-shared/` (Würfel, Zugstand, Würfelbühne, Tisch, Füchse).
+  Was ein Blatt besonders macht – Farben, Bereiche, Zielsuche –, bleibt im
+  Ordner des Spiels. Ein weiteres Spiel der Reihe setzt dort an.
+  Clever 4Ever färbt Blau und Pink anders als Clever hoch drei; das
+  überschreibt `.clever3` in `styles.css`, die gemeinsamen Klassen bleiben.
 - Neu und noch ungespielt:
+  - Clever hoch drei – das dritte Spiel der Reihe, Solo-Variante, Spiel-ID
+    `clever3`. Regeln, Blattdaten und Annahmen: `docs/clever-hoch-drei.md`.
   - Schnittpunkte – 4x4-Gitter aus Kategorien und Schreibweise-Eigenschaften,
     Lösungen tippt man selbst ein.
   - Wolkenkratzer – Höhen 1..n, Sichthinweise am Rand, 4x4 bis 6x6.
@@ -194,6 +202,7 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
 - Es gibt **kein Testframework**. Wird eins gebraucht, vorher kurz abstimmen.
   Einzelne Regelkerne werden stattdessen mit einem einfachen Prüfskript
   abgesichert, das Node direkt ausführt – siehe `npm run check:clever`,
+  `npm run check:clever3`,
   `npm run check:intersections`, `npm run check:skyscrapers`,
   `npm run check:nonograms`, `npm run check:bridges`,
   `npm run check:crossword`, `npm run check:blocks` und `npm run check:waudoku`.

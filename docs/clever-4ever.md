@@ -182,7 +182,10 @@ weiße oben links und die hellgraue darunter.
 Eintragen samt ausgelösten Boni, Teilflächenberechnung und die vollständige
 Endwertung.
 
-`src/games/clever/wuerfel.ts` enthält Würfel und Rundenablauf. Der Zufall
+`src/games/clever/wuerfel.ts` enthält Würfel und Rundenablauf. Der
+Ablauf selbst liegt seit Clever hoch drei in `src/games/clever-shared/` und
+wird hier nur an die Farben dieses Blattes gebunden; Namen und Signaturen
+sind geblieben, `check:clever` läuft unverändert. Der Zufall
 kommt als `Rng` von außen herein, damit sich Runden mit festen Würfelfolgen
 durchspielen lassen. Wichtigste Funktion für die Oberfläche ist
 `moeglicheZiele(blatt, wuerfel, weiss)`: sie liefert alle erlaubten Einträge

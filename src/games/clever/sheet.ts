@@ -6,6 +6,8 @@
  * die liegen in `logic.ts`.
  */
 
+import type { Titel } from '../clever-shared/wuerfel';
+
 /** Die fünf Farbbereiche des Blattes. */
 export type Bereich = 'gelb' | 'blau' | 'grau' | 'gruen' | 'pink';
 
@@ -188,7 +190,7 @@ export const AKTION_ENDBONUS: Record<keyof typeof AKTION_LAENGE, Bonus | null> =
 
 // ------------------------------------------------------------------- Endtitel
 
-export const TITEL: { ab: number; text: string }[] = [
+export const TITEL: Titel[] = [
   { ab: 450, text: 'Clever forever!' },
   { ab: 420, text: 'Nochmal! So schlau.' },
   { ab: 390, text: 'Hey, Einstein!' },
