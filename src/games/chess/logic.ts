@@ -800,12 +800,25 @@ export function gutErklaerung(st: Stellung, z: Zug, antwort: Zug): Erklaerung {
   ]);
 }
 
+/**
+ * Die Schläge aller Figuren, die gerade Schach geben – das zeigt ein gelöstes
+ * Brett von sich aus, damit man das Matt ohne Lesen erkennt.
+ */
+export function schachAnzeige(st: Stellung): Anzeige {
+  const k = koenigFeld(st.brett, st.amZug);
+  if (k < 0 || !imSchach(st)) return { pfeile: [], felder: [] };
+  return {
+    pfeile: angreifer(st.brett, k, (-st.amZug) as Farbe).map((von) => ({ von, nach: k, art: 'gut' as const })),
+    felder: [k],
+  };
+}
+
 export function mattText(st: Stellung, z: Zug): Erklaerung {
   const nach = ziehen(st, z);
   return erklaerung(
     `${zugVerweis(san(st, z), z, 'gut')} – Matt! ${mattGruende(nach)}`,
-    [{ von: z.von, nach: z.nach, art: 'gut' }],
-    [koenigFeld(nach.brett, nach.amZug)],
+    schachAnzeige(nach).pfeile,
+    schachAnzeige(nach).felder,
   );
 }
 

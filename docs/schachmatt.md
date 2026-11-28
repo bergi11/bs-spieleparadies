@@ -73,6 +73,10 @@ das Feld ein; ein zweiter Tipp zeigt wieder die ganze Erklärung. Die Farbe der
 Unterstreichung folgt dem Pfeil: grün eigene Züge, rot der falsche Zug, orange
 die Antwort des Gegners, blau reine Felder.
 
+Ein gelöstes Brett zeigt von sich aus die Schläge aller schachgebenden Figuren
+auf den König (`schachAnzeige`) – auch ohne Meldung, etwa nach dem Neuladen.
+Den Mattzug selbst zeigt der Verweis darauf.
+
 Gebaut werden die Sätze mit Markierungen `⟦Text|Code⟧`; `erklaerung` in
 `logic.ts` zerlegt sie in `teile` und liefert den Klartext daneben.
 `npm run check:chess` prüft, dass jeder Verweis auf echte Felder zeigt und die

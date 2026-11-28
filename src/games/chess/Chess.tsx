@@ -16,6 +16,7 @@ import {
   feldAus,
   feldName,
   imSchach,
+  istMatt,
   koenigFeld,
   lernSchritt,
   lernwegFertig,
@@ -28,6 +29,7 @@ import {
   reiheVon,
   restVon,
   san,
+  schachAnzeige,
   schonFalsch,
   spielerVon,
   startVon,
@@ -452,12 +454,19 @@ export function Chess({ user, onExit }: GameProps) {
   const verweis =
     meldung && meldung.verweis !== null ? meldung.erklaerung.teile[meldung.verweis]?.zeigt : undefined;
   const sichtbarAnzeige = meldung && !vorgemerkt && !umwandeln;
-  const pfeile = !sichtbarAnzeige
-    ? []
-    : verweis
-      ? verweis.pfeile
-      : meldung.erklaerung.pfeile.filter((pfeil) => !antwortKommt || pfeil.art !== 'gegner');
-  const leuchten = new Set(sichtbarAnzeige && !verweis ? meldung.erklaerung.felder : []);
+  // Ein gelöstes Brett zeigt die Schläge der Schachgeber auch ohne Meldung,
+  // etwa nach dem Neuladen oder wenn die Meldung weggeklickt ist.
+  const mattAnzeige = !meldung && !antwortKommt && istMatt(stellung) ? schachAnzeige(stellung) : null;
+  const pfeile = mattAnzeige
+    ? mattAnzeige.pfeile
+    : !sichtbarAnzeige
+      ? []
+      : verweis
+        ? verweis.pfeile
+        : meldung.erklaerung.pfeile.filter((pfeil) => !antwortKommt || pfeil.art !== 'gegner');
+  const leuchten = new Set(
+    mattAnzeige ? mattAnzeige.felder : sichtbarAnzeige && !verweis ? meldung.erklaerung.felder : [],
+  );
   const gezeigteFelder = new Set(sichtbarAnzeige && verweis ? verweis.felder : []);
 
   /** Ein zweiter Tipp auf denselben Verweis kehrt zur ganzen Erklärung zurück. */
