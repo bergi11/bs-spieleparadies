@@ -62,6 +62,24 @@
   --sdk-linie: rgb(124 92 255 / 0.12);
   --sdk-gewaehlt: rgb(124 92 255 / 0.32);
   --sdk-gleich: rgb(255 255 255 / 0.14);
+  /* Schachmatt: Brett, Figuren und Markierungen. Das Brett ist eine eigene
+     Fläche und sieht in beiden Schemata gleich aus. */
+  --schach-hell: #ecdcc0;
+  --schach-dunkel: #a87d59;
+  --schach-weiss: #f8f4ea;
+  --schach-weiss-rand: #29241e;
+  --schach-schwarz: #2d2b32;
+  --schach-schwarz-rand: #0d0c10;
+  --schach-schwarz-linie: #d8d4cc;
+  --schach-zuletzt: rgb(255 208 0 / 0.42);
+  --schach-gewaehlt: rgb(124 92 255 / 0.55);
+  --schach-ziel: rgb(40 25 10 / 0.3);
+  --schach-schach: #ff3b5c;
+  --schach-tipp: #2fbf80;
+  --schach-akzent: #d4a373;
+  --schach-pfeil-gut: #2fbf80;
+  --schach-pfeil-schlecht: #ff4d6d;
+  --schach-pfeil-gegner: #ff9f1c;
   /* Was die Bildschirmtastatur verdeckt – gesetzt von `useTastatur`. */
   --tastatur: 0px;
 
@@ -4875,5 +4893,369 @@ h3 {
   .sdk-geist,
   .sdk-herz-weg {
     display: none;
+  }
+}
+
+/* ---------- Schachmatt ---------- */
+
+.schach-amzug {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.schach-amzug-punkt {
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--schach-weiss-rand);
+  background: var(--schach-weiss);
+}
+
+.schach-amzug-schwarz .schach-amzug-punkt {
+  background: var(--schach-schwarz);
+  border-color: var(--muted);
+}
+
+.schach-buehne {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 0.5rem 0.3rem;
+}
+
+.schach-brett {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  width: min(100%, 30rem);
+  aspect-ratio: 1;
+  max-height: 100%;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 0 0 2px var(--border);
+  container-type: inline-size;
+  /* Ziehen mit dem Finger soll die Figur bewegen, nicht die Seite. */
+  touch-action: none;
+}
+
+.schach-feld {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.schach-hell {
+  background: var(--schach-hell);
+}
+
+.schach-dunkel {
+  background: var(--schach-dunkel);
+}
+
+.schach-zuletzt::before,
+.schach-gewaehlt::before,
+.schach-leuchten::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--schach-zuletzt);
+}
+
+.schach-gewaehlt::before {
+  background: var(--schach-gewaehlt);
+}
+
+.schach-leuchten::before {
+  background: none;
+  box-shadow: inset 0 0 0 3px var(--schach-pfeil-schlecht);
+}
+
+.schach-im-schach {
+  background-image: radial-gradient(circle, var(--schach-schach) 0%, rgb(255 59 92 / 0.55) 40%, transparent 72%);
+}
+
+/* Die Figur, die der Tipp verraten hat, pulsiert grün. */
+.schach-tipp::after {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--schach-tipp), 0 0 12px var(--schach-tipp);
+  animation: schach-puls 1.4s ease-in-out infinite;
+}
+
+@keyframes schach-puls {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.schach-koord {
+  position: absolute;
+  z-index: 1;
+  font-size: max(9px, 2.4cqi);
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.schach-hell .schach-koord {
+  color: var(--schach-dunkel);
+}
+
+.schach-dunkel .schach-koord {
+  color: var(--schach-hell);
+}
+
+.schach-reihe {
+  top: 0.18rem;
+  left: 0.2rem;
+}
+
+.schach-linie {
+  right: 0.22rem;
+  bottom: 0.12rem;
+}
+
+.schach-figur {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  pointer-events: none;
+}
+
+.schach-figur-neu {
+  animation: schach-gleiten 0.28s ease-out;
+}
+
+@keyframes schach-gleiten {
+  from {
+    transform: translate(calc(var(--dx) * 100%), calc(var(--dy) * 100%));
+  }
+}
+
+.schach-figur-weg {
+  opacity: 0.3;
+}
+
+.schach-figur-vorgemerkt {
+  filter: drop-shadow(0 0 4px var(--schach-gewaehlt));
+}
+
+.schach-figur-matt {
+  animation: schach-kippen 0.6s 0.35s ease-in both;
+}
+
+@keyframes schach-kippen {
+  to {
+    transform: rotate(80deg) translate(8%, 10%);
+  }
+}
+
+.figur {
+  display: block;
+  width: 100%;
+  height: 100%;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.figur-weiss {
+  fill: var(--schach-weiss);
+  stroke: var(--schach-weiss-rand);
+}
+
+.figur-schwarz {
+  fill: var(--schach-schwarz);
+  stroke: var(--schach-schwarz-rand);
+}
+
+.figur .figur-linie {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.figur-schwarz .figur-linie {
+  stroke: var(--schach-schwarz-linie);
+}
+
+.figur .figur-auge {
+  stroke: none;
+  fill: var(--schach-weiss-rand);
+}
+
+.figur-schwarz .figur-auge {
+  fill: var(--schach-schwarz-linie);
+}
+
+.schach-ziel {
+  position: absolute;
+  z-index: 3;
+  inset: 36%;
+  border-radius: 50%;
+  background: var(--schach-ziel);
+  pointer-events: none;
+}
+
+.schach-ziel-schlag {
+  position: absolute;
+  z-index: 3;
+  inset: 3%;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 max(3px, 0.9cqi) var(--schach-ziel);
+  pointer-events: none;
+}
+
+/* Hier lag schon ein Fehler: Das Ziel bleibt wählbar, zeigt ihn aber. */
+.schach-ziel.schach-ziel-falsch {
+  inset: 30%;
+  background: none;
+  border-radius: 0;
+  background-image:
+    linear-gradient(45deg, transparent 42%, var(--schach-pfeil-schlecht) 42% 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, var(--schach-pfeil-schlecht) 42% 58%, transparent 58%);
+}
+
+.schach-ziel-schlag.schach-ziel-falsch {
+  box-shadow: inset 0 0 0 max(3px, 0.9cqi) var(--schach-pfeil-schlecht);
+}
+
+.schach-fehler {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  background: rgb(255 59 92 / 0.55);
+  animation: schach-fehler 0.7s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes schach-fehler {
+  to {
+    opacity: 0;
+  }
+}
+
+.schach-schwebt {
+  position: fixed;
+  z-index: 30;
+  transform: translate(-50%, -60%);
+  pointer-events: none;
+  filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.35));
+}
+
+.schach-pfeile {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.schach-pfeil {
+  stroke-width: 0.17;
+  stroke-linecap: round;
+  opacity: 0.85;
+  animation: schach-pfeil 0.35s calc(var(--i) * 0.35s) ease-out both;
+}
+
+@keyframes schach-pfeil {
+  from {
+    opacity: 0;
+  }
+}
+
+.schach-pfeil.schach-pfeil-gut,
+path.schach-pfeil-gut {
+  stroke: var(--schach-pfeil-gut);
+  fill: var(--schach-pfeil-gut);
+}
+
+.schach-pfeil.schach-pfeil-schlecht,
+path.schach-pfeil-schlecht {
+  stroke: var(--schach-pfeil-schlecht);
+  fill: var(--schach-pfeil-schlecht);
+}
+
+.schach-pfeil.schach-pfeil-gegner,
+path.schach-pfeil-gegner {
+  stroke: var(--schach-pfeil-gegner);
+  fill: var(--schach-pfeil-gegner);
+}
+
+.schach-pfeil-schlecht.schach-pfeil {
+  stroke-dasharray: 0.3 0.22;
+}
+
+/* Erklärungen sind länger als ein Sudoku-Tipp; der Platz wächst mit, statt
+   das Brett hin- und herzuschieben. */
+.schach-meldungsplatz {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 3.25rem;
+}
+
+.schach-meldung-falsch {
+  border-color: var(--danger);
+}
+
+.schach-meldung-falsch .tipp-box-symbol {
+  color: var(--danger);
+  font-weight: 800;
+}
+
+.schach-meldung-gut {
+  border-color: var(--correct);
+}
+
+.schach-meldung-gut .tipp-box-symbol {
+  color: var(--correct);
+  font-weight: 800;
+}
+
+.schach-umwandlung {
+  display: flex;
+  gap: 0.4rem;
+  animation: rise 0.2s ease;
+}
+
+.schach-umwandlung-knopf {
+  width: 3.25rem;
+  height: 3.25rem;
+  padding: 0.2rem;
+  border-radius: 10px;
+  background: var(--schach-hell);
+  border: 2px solid var(--schach-dunkel);
+}
+
+.schach-jubel {
+  width: 5rem;
+  height: 5rem;
+  margin: -0.5rem auto 0.25rem;
+  animation: schach-kippen 0.7s 0.3s ease-in both;
+}
+
+.schach-jubel-traurig {
+  animation: none;
+  opacity: 0.8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .schach-figur-neu,
+  .schach-figur-matt,
+  .schach-tipp::after,
+  .schach-fehler,
+  .schach-pfeil,
+  .schach-jubel {
+    animation: none;
   }
 }

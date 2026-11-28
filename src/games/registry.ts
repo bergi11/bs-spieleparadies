@@ -14,6 +14,7 @@ import { Crossword } from './crossword/Crossword';
 import { Blocks } from './blocks/Blocks';
 import { Waudoku } from './waudoku/Waudoku';
 import { Sudoku } from './sudoku/Sudoku';
+import { Chess } from './chess/Chess';
 
 export interface GameProps {
   user: User;
@@ -294,6 +295,26 @@ export const GAMES: GameDefinition[] = [
     icon: '🔢',
     accent: '#4dabf7',
     component: Sudoku,
+    summary: (state) => {
+      const s = state as { stats?: { punkte?: number; geloest?: number; serie?: number } } | null;
+      if (!s?.stats?.geloest) return null;
+      const { punkte = 0, serie = 0 } = s.stats;
+      return `${punkte} Punkte · Serie ${serie}`;
+    },
+    bestwert: (state) => {
+      const s = state as { stats?: { punkte?: number; geloest?: number } } | null;
+      if (!s?.stats?.geloest) return null;
+      const { punkte = 0, geloest = 0 } = s.stats;
+      return { wert: punkte, text: `${punkte} Punkte · ${geloest} gelöst` };
+    },
+  },
+  {
+    id: 'chess',
+    title: 'Schachmatt',
+    tagline: 'Matt in eins, zwei oder drei',
+    icon: '♟️',
+    accent: '#d4a373',
+    component: Chess,
     summary: (state) => {
       const s = state as { stats?: { punkte?: number; geloest?: number; serie?: number } } | null;
       if (!s?.stats?.geloest) return null;
