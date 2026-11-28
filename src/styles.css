@@ -12,6 +12,9 @@
   --danger: #ff5d8f;
   /* Rand des Offline-Hinweises im Launchpad; trägt auf hell und dunkel. */
   --offline: #ffb703;
+  /* Stern und Rand der Favoriten-Kacheln. */
+  --favorit: #ffc94d;
+  --favorit-flaeche: #25222a;
   --radius: 16px;
   /* Die sieben Farben der Klötzchen. */
   --klotz-1: #ff6b6b;
@@ -49,7 +52,7 @@
   color-scheme: dark;
 }
 
-/* Helles Farbschema, je Profil wählbar (`useFarbschema`). Überschrieben wird
+/* Helles Farbschema, je Profil wählbar (`useEinstellungen`). Überschrieben wird
    nur, was am Seitengrund hängt; die Farben der Spiele selbst – Würfel,
    Klötzchen, Bereiche, Treffer – bleiben, damit man sie wiedererkennt. */
 :root[data-farbschema='hell'] {
@@ -61,6 +64,8 @@
   --muted: #646479;
   --absent: #a9a9bb;
   --kreuz-schwarz: #1a1a24;
+  --favorit: #d99a00;
+  --favorit-flaeche: #fff6dc;
   --c-grund-gelb: #fbf1d6;
   --c-grund-blau: #ddf1f9;
   --c-grund-gruen: #dcf5e9;
@@ -426,6 +431,55 @@ h3 {
   gap: 0.2rem;
   text-align: left;
   transition: transform 0.12s ease;
+}
+
+.tile-wrap {
+  position: relative;
+  display: flex;
+}
+
+.tile-wrap .tile-card {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Eigener Knopf über der Kachel statt darin: Knöpfe dürfen nicht ineinander
+   stecken, und so öffnet ein Tipp auf den Stern nicht nebenbei das Spiel. */
+.tile-stern {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.tile-stern:active {
+  transform: scale(0.9);
+}
+
+.tile-favorit .tile-stern {
+  color: var(--favorit);
+}
+
+.tile-favorit .tile-card {
+  border-color: var(--favorit);
+  border-top-color: var(--accent);
+  background: var(--favorit-flaeche);
+}
+
+.tile-gruppe {
+  display: flex;
+  flex-direction: column;
+}
+
+.tile-gruppe h3 {
+  margin-top: 0;
 }
 
 .tile-card:active {

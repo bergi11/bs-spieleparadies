@@ -2,8 +2,8 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { api, type User } from '../lib/api';
 import { adoptAll, localStates, onPendingChange, pendingCount, pushAll } from '../lib/sync';
 import { useOnline } from '../lib/useOnline';
-import type { Farbschema } from '../lib/useFarbschema';
-import { GAMES } from '../games/registry';
+import type { Farbschema } from '../lib/useEinstellungen';
+import { GAMES, type GameDefinition } from '../games/registry';
 
 interface Props {
   user: User;
@@ -12,6 +12,8 @@ interface Props {
   onBestenliste: () => void;
   farbschema: Farbschema;
   onFarbschema: (schema: Farbschema) => void;
+  favoriten: string[];
+  onFavorit: (gameId: string) => void;
 }
 
 export function Launchpad({
@@ -21,6 +23,8 @@ export function Launchpad({
   onBestenliste,
   farbschema,
   onFarbschema,
+  favoriten,
+  onFavorit,
 }: Props) {
   const [saves, setSaves] = useState(() => localStates(user.id));
   const online = useOnline();
@@ -63,6 +67,36 @@ export function Launchpad({
     return () => clearInterval(timer);
   }, [online]);
 
+  // Favoriten in der Reihenfolge, in der sie markiert wurden. IDs von Spielen,
+  // die es nicht mehr gibt, fallen still heraus.
+  const favoritenSpiele = favoriten.flatMap((id) => GAMES.filter((game) => game.id === id));
+  const restSpiele = GAMES.filter((game) => !favoriten.includes(game.id));
+
+  const kachel = (game: GameDefinition, favorit: boolean) => {
+    const summary = game.summary?.(saves[game.id]?.state ?? null) ?? null;
+    return (
+      <div
+        key={game.id}
+        className={favorit ? 'tile-wrap tile-favorit' : 'tile-wrap'}
+        style={{ '--accent': game.accent } as CSSProperties}
+      >
+        <button className="tile-card" onClick={() => onOpenGame(game.id)}>
+          <span className="tile-icon">{game.icon}</span>
+          <span className="tile-title">{game.title}</span>
+          <span className="tile-tagline">{summary ?? game.tagline}</span>
+        </button>
+        <button
+          className="tile-stern"
+          onClick={() => onFavorit(game.id)}
+          aria-pressed={favorit}
+          aria-label={favorit ? `${game.title} aus den Favoriten nehmen` : `${game.title} zu den Favoriten`}
+        >
+          {favorit ? '★' : '☆'}
+        </button>
+      </div>
+    );
+  };
+
   return (
     <div className="launchpad">
       <header className="launch-bar">
@@ -103,29 +137,25 @@ export function Launchpad({
         </div>
       )}
 
-      <div className="tiles">
-        {GAMES.map((game) => {
-          const summary = game.summary?.(saves[game.id]?.state ?? null) ?? null;
-          return (
-            <button
-              key={game.id}
-              className="tile-card"
-              style={{ '--accent': game.accent } as CSSProperties}
-              onClick={() => onOpenGame(game.id)}
-            >
-              <span className="tile-icon">{game.icon}</span>
-              <span className="tile-title">{game.title}</span>
-              <span className="tile-tagline">{summary ?? game.tagline}</span>
-            </button>
-          );
-        })}
+      {favoritenSpiele.length > 0 && (
+        <section className="tile-gruppe" aria-label="Favoriten">
+          <h3>⭐ Favoriten</h3>
+          <div className="tiles">{favoritenSpiele.map((game) => kachel(game, true))}</div>
+        </section>
+      )}
 
-        <div className="tile-card tile-placeholder">
-          <span className="tile-icon">➕</span>
-          <span className="tile-title">Mehr Spiele</span>
-          <span className="tile-tagline">Kommen noch</span>
+      <section className="tile-gruppe" aria-label="Alle Spiele">
+        {favoritenSpiele.length > 0 && <h3>Alle Spiele</h3>}
+        <div className="tiles">
+          {restSpiele.map((game) => kachel(game, false))}
+
+          <div className="tile-card tile-placeholder">
+            <span className="tile-icon">➕</span>
+            <span className="tile-title">Mehr Spiele</span>
+            <span className="tile-tagline">Kommen noch</span>
+          </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { ApiError, OfflineError, api, type User } from './lib/api';
 import { forgetOtherUsers } from './lib/sync';
 import { useHashRoute } from './lib/useHashRoute';
 import { useTastatur } from './lib/useTastatur';
-import { useFarbschema } from './lib/useFarbschema';
+import { useEinstellungen } from './lib/useEinstellungen';
 import { LoginScreen } from './screens/LoginScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { Launchpad } from './screens/Launchpad';
@@ -42,7 +42,7 @@ export function App() {
   const { route, navigate, back } = useHashRoute();
 
   useTastatur();
-  const farbschema = useFarbschema(auth === 'offen' ? userId : null);
+  const einstellungen = useEinstellungen(auth === 'offen' ? userId : null);
 
   useEffect(() => {
     api
@@ -157,8 +157,10 @@ export function App() {
       onOpenGame={(id) => navigate(`/game/${id}`)}
       onSwitchUser={() => navigate('/profile')}
       onBestenliste={() => navigate('/bestenliste')}
-      farbschema={farbschema.schema}
-      onFarbschema={farbschema.waehlen}
+      farbschema={einstellungen.schema}
+      onFarbschema={einstellungen.waehlen}
+      favoriten={einstellungen.favoriten}
+      onFavorit={einstellungen.favoritUmschalten}
     />
   );
 }
