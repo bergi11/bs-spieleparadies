@@ -16,17 +16,32 @@
  * Kopie drin, sondern wird aus `src/games/waudoku/logic.ts` importiert. Darum
  * ist das Skript TypeScript und läuft wie die Prüfskripte über rolldown. So
  * gibt es nur eine Fassung der Regeln, die auseinanderlaufen könnte – keine.
+ *
+ * Die Rätsel kommen in Auflagen. Eine Auflage, die schon in `raetsel.json`
+ * steht, wird von dort übernommen und nie neu gewürfelt: Spielstände merken
+ * sich die Rätselnummer, und ein verbesserter Solver oder Erzeuger würde unter
+ * derselben Nummer sonst ein anderes Gitter liefern. Für mehr Rätsel kommt
+ * also eine neue Auflage hinten an `AUFLAGEN` – bestehende bleiben, wie sie sind.
  */
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import {
   loese,
   zaehleLoesungen,
+  type Daten,
   type Raetsel,
   type Schwierigkeit,
   type Stufe,
 } from '../src/games/waudoku/logic.ts';
 
 const OUT = new URL('../src/games/waudoku/raetsel.json', import.meta.url);
+
+type Plan = {
+  schwierigkeit: Schwierigkeit;
+  stufe: Stufe;
+  groessen: number[];
+  anzahl: number;
+  minBereich: number;
+}[];
 
 /**
  * Was je Schwierigkeit gebaut wird. `stufe` ist der schwerste Kniff, den das
@@ -38,41 +53,36 @@ const OUT = new URL('../src/games/waudoku/raetsel.json', import.meta.url);
  * `minBereich` ist die kleinste erlaubte Bereichsgröße. Bereiche aus einem
  * einzigen Feld verraten ihren Hund sofort – genau das wirkte zu einfach.
  *
- * Die Reihenfolge in der Datei ist die Reihenfolge im Spiel. Innerhalb einer
- * Schwierigkeit kommen erst die kleinen Gitter, dann die großen. Mehr als zehn
- * Zeilen gehen nicht: Es gibt zehn Bereichsfarben.
+ * Innerhalb einer Auflage und Schwierigkeit kommen erst die kleinen Gitter,
+ * dann die großen. Mehr als zehn Zeilen gehen nicht: Es gibt zehn
+ * Bereichsfarben.
  */
-const PLAN: {
-  schwierigkeit: Schwierigkeit;
-  stufe: Stufe;
-  groessen: number[];
-  anzahl: number;
-  minBereich: number;
-}[] = [
+const PLAN: Plan = [
   { schwierigkeit: 'leicht', stufe: 2, groessen: [6, 7, 8], anzahl: 30, minBereich: 2 },
   { schwierigkeit: 'mittel', stufe: 3, groessen: [8, 9, 10], anzahl: 30, minBereich: 2 },
   { schwierigkeit: 'schwer', stufe: 4, groessen: [9, 10], anzahl: 30, minBereich: 3 },
 ];
 
 /**
- * Die erste Auflage hatte die Nummern 1 bis 90, mit anderen Gittern und
- * anderer Einstufung. Neue Nummern beginnen dahinter, damit eine alte Nummer
+ * Jede Auflage hat einen eigenen Nummernblock und einen festen Startwert. Die
+ * erste Auflage hatte einmal die Nummern 1 bis 90, mit anderen Gittern und
+ * anderer Einstufung; sie werden nie wieder vergeben, damit eine alte Nummer
  * in einem Spielstand nie auf ein fremdes Gitter zeigt – das Spiel fängt dann
- * einfach beim ersten Rätsel der Stufe an.
+ * einfach beim ersten Rätsel der Stufe an. Die heutige Zählung beginnt bei 101.
+ *
+ * Im Spiel stehen die Rätsel einer Schwierigkeit nach Auflagen hintereinander:
+ * Neue Rätsel kommen hinten an, die Nummer "Rätsel 12" bleibt dasselbe Gitter.
  */
-const ERSTE_ID = 101;
+const AUFLAGEN: { ersteId: number; seed: number; plan: Plan }[] = [
+  { ersteId: 101, seed: 20261128, plan: PLAN },
+  { ersteId: 191, seed: 20261205, plan: PLAN },
+];
 
 /** Obergrenze an Versuchen je Gittergröße, damit das Skript nie hängt. */
 const MAX_VERSUCHE = 5_000;
 
 /** So viele Grenzänderungen bekommt ein Gitter, bevor es aufgegeben wird. */
 const NACHBESSERN = 600;
-
-/**
- * Fester Startwert: derselbe Lauf ergibt dieselbe Datei. Sonst verschöben sich
- * unter bestehenden Spielständen die Rätselnummern.
- */
-const SEED = 20261128;
 
 /** Kleiner, wiederholbarer Zufallsgenerator (mulberry32). */
 function zufall(seed: number) {
@@ -85,7 +95,8 @@ function zufall(seed: number) {
   };
 }
 
-const rng = zufall(SEED);
+// Wird je Auflage neu gesetzt: derselbe Startwert ergibt dieselbe Auflage.
+let rng = zufall(0);
 const ganz = (bis: number) => Math.floor(rng() * bis);
 
 function mische<T>(liste: T[]): T[] {
@@ -279,59 +290,108 @@ function umnummerieren(bereiche: number[]): number[] {
 /** Erkennungszeichen, damit dasselbe Rätsel nicht zweimal auftaucht. */
 const signatur = (n: number, bereiche: number[]) => `${n}|${bereiche.join('')}`;
 
-const gesehen = new Set<string>();
-const fertige: Omit<Raetsel, 'id'>[] = [];
+/** Erzeugt eine ganze Auflage, ohne Gitter aus `gesehen` zu wiederholen. */
+function auflageBauen(plan: Plan, gesehen: Set<string>): Omit<Raetsel, 'id'>[] {
+  const fertige: Omit<Raetsel, 'id'>[] = [];
 
-for (const { schwierigkeit, stufe, groessen, anzahl, minBereich } of PLAN) {
-  // Die Anzahl verteilt sich gleichmäßig auf die Größen; der Rest geht an die
-  // kleinsten, damit der Einstieg in jede Schwierigkeit sanft bleibt.
-  const jeGroesse = groessen.map((_, i) =>
-    Math.floor(anzahl / groessen.length) + (i < anzahl % groessen.length ? 1 : 0),
-  );
+  for (const { schwierigkeit, stufe, groessen, anzahl, minBereich } of plan) {
+    // Die Anzahl verteilt sich gleichmäßig auf die Größen; der Rest geht an die
+    // kleinsten, damit der Einstieg in jede Schwierigkeit sanft bleibt.
+    const jeGroesse = groessen.map((_, i) =>
+      Math.floor(anzahl / groessen.length) + (i < anzahl % groessen.length ? 1 : 0),
+    );
 
-  for (const [g, n] of groessen.entries()) {
-    const block: (Omit<Raetsel, 'id'> & { kniffe: number })[] = [];
-    let versuche = 0;
+    for (const [g, n] of groessen.entries()) {
+      const block: (Omit<Raetsel, 'id'> & { kniffe: number })[] = [];
+      let versuche = 0;
 
-    while (block.length < jeGroesse[g] && versuche < MAX_VERSUCHE) {
-      versuche++;
+      while (block.length < jeGroesse[g] && versuche < MAX_VERSUCHE) {
+        versuche++;
 
-      const loesung = hundeVerteilen(n);
-      const roh = bereicheWachsen(n, loesung, minBereich);
-      if (!roh || !nachbessern(n, loesung, roh, stufe, minBereich)) continue;
+        const loesung = hundeVerteilen(n);
+        const roh = bereicheWachsen(n, loesung, minBereich);
+        if (!roh || !nachbessern(n, loesung, roh, stufe, minBereich)) continue;
 
-      const bereiche = umnummerieren(roh);
-      const kennung = signatur(n, bereiche);
-      if (gesehen.has(kennung)) continue;
+        const bereiche = umnummerieren(roh);
+        const kennung = signatur(n, bereiche);
+        if (gesehen.has(kennung)) continue;
 
-      const ergebnis = loese(n, bereiche);
-      if (ergebnis.art !== 'geloest' || ergebnis.stufe !== stufe) continue;
+        const ergebnis = loese(n, bereiche);
+        if (ergebnis.art !== 'geloest' || ergebnis.stufe !== stufe) continue;
 
-      gesehen.add(kennung);
-      block.push({ n, schwierigkeit, bereiche, loesung, kniffe: ergebnis.kniffe });
-    }
+        gesehen.add(kennung);
+        block.push({ n, schwierigkeit, bereiche, loesung, kniffe: ergebnis.kniffe });
+      }
 
-    if (block.length < jeGroesse[g]) {
-      console.warn(
-        `Nur ${block.length} von ${jeGroesse[g]} Rätseln (${schwierigkeit}, ${n}×${n}) ` +
-          `nach ${versuche} Versuchen.`,
+      if (block.length < jeGroesse[g]) {
+        console.warn(
+          `Nur ${block.length} von ${jeGroesse[g]} Rätseln (${schwierigkeit}, ${n}×${n}) ` +
+            `nach ${versuche} Versuchen.`,
+        );
+      }
+
+      block.sort((a, b) => a.kniffe - b.kniffe);
+      fertige.push(...block.map(({ kniffe: _, ...rest }) => rest));
+
+      const schnitt = block.length
+        ? (block.reduce((a, e) => a + e.kniffe, 0) / block.length).toFixed(1)
+        : '–';
+      console.log(
+        `  ${schwierigkeit.padEnd(6)} ${n}×${n}: ${block.length} Rätsel aus ${versuche} Versuchen, ` +
+          `im Schnitt ${schnitt} Kniffe ab Stufe 2`,
       );
     }
-
-    block.sort((a, b) => a.kniffe - b.kniffe);
-    fertige.push(...block.map(({ kniffe: _, ...rest }) => rest));
-
-    const schnitt = block.length
-      ? (block.reduce((a, e) => a + e.kniffe, 0) / block.length).toFixed(1)
-      : '–';
-    console.log(
-      `${schwierigkeit.padEnd(6)} ${n}×${n}: ${block.length} Rätsel aus ${versuche} Versuchen, ` +
-        `im Schnitt ${schnitt} Kniffe ab Stufe 2`,
-    );
   }
+
+  return fertige;
 }
 
-const raetsel: Raetsel[] = fertige.map((eintrag, i) => ({ id: ERSTE_ID + i, ...eintrag }));
+const bisher: Raetsel[] = await readFile(OUT, 'utf8').then(
+  (text) => (JSON.parse(text) as Daten).raetsel,
+  () => [],
+);
+const bisherNachId = new Map(bisher.map((r) => [r.id, r]));
+const gesehen = new Set(bisher.map((r) => signatur(r.n, r.bereiche)));
+const raetsel: Raetsel[] = [];
+
+for (const [nr, { ersteId, seed, plan }] of AUFLAGEN.entries()) {
+  const anzahl = plan.reduce((summe, p) => summe + p.anzahl, 0);
+  const vorhanden = Array.from({ length: anzahl }, (_, i) => bisherNachId.get(ersteId + i));
+
+  if (vorhanden.every((r) => r !== undefined)) {
+    console.log(`Auflage ${nr + 1}: ${anzahl} Rätsel übernommen (${ersteId}–${ersteId + anzahl - 1})`);
+    raetsel.push(...(vorhanden as Raetsel[]));
+    continue;
+  }
+  if (vorhanden.some((r) => r !== undefined)) {
+    // Halb vorhanden heißt: Plan oder Nummern wurden nachträglich geändert.
+    // Neu würfeln würde Gitter unter bestehenden Nummern austauschen.
+    throw new Error(
+      `Auflage ${nr + 1} steht nur teilweise in raetsel.json – ` +
+        `bestehende Auflagen nicht ändern, sondern eine neue anhängen.`,
+    );
+  }
+
+  console.log(`Auflage ${nr + 1}: wird erzeugt`);
+  rng = zufall(seed);
+  const neu = auflageBauen(plan, gesehen);
+  if (neu.length !== anzahl) {
+    throw new Error(`Auflage ${nr + 1}: nur ${neu.length} von ${anzahl} Rätseln gefunden.`);
+  }
+  raetsel.push(...neu.map((eintrag, i) => ({ id: ersteId + i, ...eintrag })));
+}
+
+const verwaist = bisher.filter((r) => !raetsel.some((x) => x.id === r.id));
+if (verwaist.length) {
+  throw new Error(`Rätsel ohne Auflage in raetsel.json: ${verwaist.map((r) => r.id).join(', ')}`);
+}
+
+// In der Datei – und damit im Spiel – stehen die Schwierigkeiten
+// hintereinander, in jeder die Auflagen in ihrer Reihenfolge.
+const STUFEN: Schwierigkeit[] = ['leicht', 'mittel', 'schwer'];
+raetsel.sort(
+  (a, b) => STUFEN.indexOf(a.schwierigkeit) - STUFEN.indexOf(b.schwierigkeit) || a.id - b.id,
+);
 
 await writeFile(OUT, `${JSON.stringify({ raetsel })}\n`, 'utf8');
 

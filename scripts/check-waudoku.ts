@@ -58,10 +58,23 @@ const ids = (liste: Raetsel[]) => liste.map((r) => r.id);
 
 // ---------------------------------------------------------------- Aufbau
 
+// Neue Auflagen hängen sich hinten an jede Schwierigkeit an. In der Datei
+// stehen die Nummern darum nicht durchgehend, zusammen aber ohne Lücke.
 pruefe(
   'Die Nummern laufen lückenlos ab 101',
-  ids(DATEN.raetsel),
+  ids(DATEN.raetsel).sort((a, b) => a - b),
   DATEN.raetsel.map((_, i) => 101 + i),
+);
+
+// Die Stelle in der Liste ist die Rätselnummer, die das Spiel anzeigt. Steigen
+// die IDs je Schwierigkeit, kann eine neue Auflage kein altes Rätsel verschieben.
+pruefe(
+  'Je Schwierigkeit steigen die Nummern',
+  (['leicht', 'mittel', 'schwer'] as const).filter((s) => {
+    const liste = ids(DATEN.raetsel.filter((r) => r.schwierigkeit === s));
+    return liste.some((id, i) => i > 0 && id <= liste[i - 1]);
+  }),
+  [],
 );
 
 // Die Nummern 1 bis 90 gehörten der ersten Auflage und stehen womöglich noch

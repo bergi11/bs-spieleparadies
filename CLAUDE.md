@@ -163,7 +163,11 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     Leicht Stufe 2, Mittel Stufe 3, Schwer Stufe 4 (Annahme mit kurzer Kette).
     Rätsel nur mit Stufe 1 und Bereiche aus einem Feld gibt es nicht mehr –
     das war im Test zu leicht. Die Rätselnummern beginnen bei 101; 1 bis 90
-    gehörten der ersten Auflage und werden nie wieder vergeben.
+    gehörten der ersten Auflage und werden nie wieder vergeben. Rätsel kommen
+    in Auflagen (`AUFLAGEN` im Erzeuger): Was schon in `raetsel.json` steht,
+    übernimmt der Erzeuger unverändert. Für mehr Rätsel eine neue Auflage mit
+    eigenem Nummernblock und Startwert anhängen – sie landen im Spiel hinten
+    an jeder Schwierigkeit.
     Der Erzeuger ist hier TypeScript und importiert den Solver direkt, statt
     ihn zu kopieren.
 
