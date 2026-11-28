@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import type { GameProps } from '../registry';
 import { useGameSave } from '../../lib/useGameSave';
 import { RegelnKnopf, Spielregeln } from '../../components/Spielregeln';
+import { StufenWahl } from '../../components/StufenWahl';
+import { TippBox } from '../../components/TippBox';
+import { useRueckfrage } from '../../lib/useRueckfrage';
 import {
   HUND,
   KREUZ,
@@ -82,9 +85,6 @@ const BLATT_VERZUG_MS = 1200;
 /** Abstand, in dem nach dem Ende die fehlenden Hunde einzeln auftauchen. */
 const AUFDECKEN_MS = 350;
 
-/** So lange wartet ein Knopf mit Rückfrage auf den zweiten Druck. */
-const RUECKFRAGE_MS = 3000;
-
 export interface WaudokuStats {
   gespielt: number;
   geloest: number;
@@ -154,23 +154,6 @@ function merken(stats: WaudokuStats, raetsel: Raetsel, partie: Partie): WaudokuS
 }
 
 type Effekt = { feld: number; art: 'richtig' | 'falsch'; nr: number };
-
-/** Ein Knopf, der erst beim zweiten Druck innerhalb kurzer Zeit auslöst. */
-function useRueckfrage(): [boolean, (aktion: () => void) => void, () => void] {
-  const [offen, setOffen] = useState(false);
-  useEffect(() => {
-    if (!offen) return;
-    const timer = setTimeout(() => setOffen(false), RUECKFRAGE_MS);
-    return () => clearTimeout(timer);
-  }, [offen]);
-  const druecken = (aktion: () => void) => {
-    if (offen) {
-      setOffen(false);
-      aktion();
-    } else setOffen(true);
-  };
-  return [offen, druecken, () => setOffen(false)];
-}
 
 export function Waudoku({ user, onExit }: GameProps) {
   const { state: save, save: persist, status: speicher } = useGameSave<WaudokuSave>(
@@ -672,18 +655,12 @@ export function Waudoku({ user, onExit }: GameProps) {
                   : 'Tippen oder wischen setzt ✕ · Doppeltipp merkt einen Hund vor'}
               </p>
             )}
-            <div className="wau-stufen" role="group" aria-label="Schwierigkeit">
-              {STUFEN.map((s) => (
-                <button
-                  key={s.id}
-                  className={`wau-stufe${s.id === stufe ? ' wau-stufe-an' : ''}`}
-                  onClick={() => s.id !== stufe && wechseln(s.id, null)}
-                  aria-pressed={s.id === stufe}
-                >
-                  {s.name}
-                </button>
-              ))}
-            </div>
+            <StufenWahl
+              stufen={STUFEN}
+              aktiv={stufe}
+              farbe="var(--wau-1)"
+              onWahl={(ziel) => wechseln(ziel, null)}
+            />
             <div className="wau-leiste">
               <button
                 className={`button button-ghost${tippFrage ? ' button-an' : ''}`}
@@ -862,23 +839,6 @@ function Kreuz() {
     <svg viewBox="0 0 10 10" className="wau-kreuz-bild" aria-hidden="true">
       <path d="M1.4 1.4 L8.6 8.6 M8.6 1.4 L1.4 8.6" />
     </svg>
-  );
-}
-
-/** Ein erklärter Schluss – als gekaufter Tipp oder im Lernweg. */
-function TippBox({ text, onZu }: { text: string; onZu?: () => void }) {
-  return (
-    <div className="wau-tipp" role="status">
-      <span className="wau-tipp-symbol" aria-hidden="true">
-        💡
-      </span>
-      <p>{text}</p>
-      {onZu && (
-        <button className="wau-tipp-zu" onClick={onZu} aria-label="Tipp schließen">
-          ✕
-        </button>
-      )}
-    </div>
   );
 }
 

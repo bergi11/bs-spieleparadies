@@ -13,6 +13,7 @@ import { Bridges } from './bridges/Bridges';
 import { Crossword } from './crossword/Crossword';
 import { Blocks } from './blocks/Blocks';
 import { Waudoku } from './waudoku/Waudoku';
+import { Sudoku } from './sudoku/Sudoku';
 
 export interface GameProps {
   user: User;
@@ -273,6 +274,26 @@ export const GAMES: GameDefinition[] = [
     icon: '🐶',
     accent: '#ff8fa3',
     component: Waudoku,
+    summary: (state) => {
+      const s = state as { stats?: { punkte?: number; geloest?: number; serie?: number } } | null;
+      if (!s?.stats?.geloest) return null;
+      const { punkte = 0, serie = 0 } = s.stats;
+      return `${punkte} Punkte · Serie ${serie}`;
+    },
+    bestwert: (state) => {
+      const s = state as { stats?: { punkte?: number; geloest?: number } } | null;
+      if (!s?.stats?.geloest) return null;
+      const { punkte = 0, geloest = 0 } = s.stats;
+      return { wert: punkte, text: `${punkte} Punkte · ${geloest} gelöst` };
+    },
+  },
+  {
+    id: 'sudoku',
+    title: 'Sudoku',
+    tagline: 'Neun Ziffern, jede einmal',
+    icon: '🔢',
+    accent: '#4dabf7',
+    component: Sudoku,
     summary: (state) => {
       const s = state as { stats?: { punkte?: number; geloest?: number; serie?: number } } | null;
       if (!s?.stats?.geloest) return null;
