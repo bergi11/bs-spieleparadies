@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ApiError, api, type User } from './lib/api';
+import { ApiError, OfflineError, api, type User } from './lib/api';
+import { forgetOtherUsers } from './lib/sync';
 import { useHashRoute } from './lib/useHashRoute';
 import { useTastatur } from './lib/useTastatur';
 import { useFarbschema } from './lib/useFarbschema';
@@ -10,12 +11,33 @@ import { Bestenliste } from './screens/Bestenliste';
 import { gameById } from './games/registry';
 
 export const LAST_USER_KEY = 'bsp.lastUser';
+// Beides merkt sich die App, damit sie ohne Netz direkt startet, statt beim
+// Login hängen zu bleiben. Ob die Anmeldung noch gilt, prüft sie nebenher.
+const SIGNED_IN_KEY = 'bsp.angemeldet';
+const USERS_KEY = 'bsp.profile';
 
 type AuthState = 'prüfen' | 'gesperrt' | 'offen';
 
+function cachedUsers(): User[] | null {
+  try {
+    const raw = localStorage.getItem(USERS_KEY);
+    return raw ? (JSON.parse(raw) as User[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberSignedIn(signedIn: boolean) {
+  if (signedIn) localStorage.setItem(SIGNED_IN_KEY, '1');
+  else localStorage.removeItem(SIGNED_IN_KEY);
+}
+
 export function App() {
-  const [auth, setAuth] = useState<AuthState>('prüfen');
-  const [users, setUsers] = useState<User[] | null>(null);
+  const [auth, setAuth] = useState<AuthState>(() =>
+    localStorage.getItem(SIGNED_IN_KEY) && cachedUsers() ? 'offen' : 'prüfen',
+  );
+  const [users, setUsers] = useState<User[] | null>(cachedUsers);
+  const [noConnection, setNoConnection] = useState(false);
   const [userId, setUserId] = useState<string | null>(() => localStorage.getItem(LAST_USER_KEY));
   const { route, navigate, back } = useHashRoute();
 
@@ -25,21 +47,36 @@ export function App() {
   useEffect(() => {
     api
       .checkSession()
-      .then(({ authenticated }) => setAuth(authenticated ? 'offen' : 'gesperrt'))
-      .catch(() => setAuth('gesperrt'));
+      .then(({ authenticated }) => {
+        rememberSignedIn(authenticated);
+        setAuth(authenticated ? 'offen' : 'gesperrt');
+      })
+      .catch((err) => {
+        // Ohne Netz bleibt offen, wer schon drin war; alle anderen sehen den Login.
+        if (err instanceof OfflineError) setAuth((current) => (current === 'offen' ? 'offen' : 'gesperrt'));
+        else setAuth('gesperrt');
+      });
   }, []);
 
   const refreshUsers = useCallback(async () => {
     const { users: list } = await api.listUsers();
     setUsers(list);
+    localStorage.setItem(USERS_KEY, JSON.stringify(list));
+    forgetOtherUsers(list.map((user) => user.id));
     return list;
   }, []);
 
   useEffect(() => {
     if (auth !== 'offen') return;
+    setNoConnection(false);
     refreshUsers().catch((err) => {
       // Ein abgelaufenes Cookie merken wir erst beim ersten echten Aufruf.
-      if (err instanceof ApiError && err.status === 401) setAuth('gesperrt');
+      if (err instanceof ApiError && err.status === 401) {
+        rememberSignedIn(false);
+        setAuth('gesperrt');
+      } else if (err instanceof OfflineError) {
+        setNoConnection(true);
+      }
     });
   }, [auth, refreshUsers]);
 
@@ -53,6 +90,8 @@ export function App() {
     await api.logout().catch(() => undefined);
     selectUser(null);
     setUsers(null);
+    localStorage.removeItem(USERS_KEY);
+    rememberSignedIn(false);
     setAuth('gesperrt');
     navigate('/');
   }, [navigate, selectUser]);
@@ -62,11 +101,24 @@ export function App() {
   }
 
   if (auth === 'gesperrt') {
-    return <LoginScreen onUnlocked={() => setAuth('offen')} />;
+    return (
+      <LoginScreen
+        onUnlocked={() => {
+          rememberSignedIn(true);
+          setAuth('offen');
+        }}
+      />
+    );
   }
 
   if (!users) {
-    return <div className="splash">…</div>;
+    return noConnection ? (
+      <div className="centered">
+        <p className="muted">Keine Verbindung. Beim ersten Start braucht die App einmal Netz.</p>
+      </div>
+    ) : (
+      <div className="splash">…</div>
+    );
   }
 
   // Ein gelöschtes oder auf einem anderen Gerät entferntes Profil fällt hier raus.

@@ -40,9 +40,17 @@ export const readSave: Handler = async (request, env) => {
   return json({ states });
 };
 
-/** PUT /api/saves  { userId, gameId, state } */
+/**
+ * PUT /api/saves  { userId, gameId, state, baseUpdatedAt? }
+ *
+ * `baseUpdatedAt` ist der Serverstand, auf dem der Client aufgebaut hat. Hat
+ * inzwischen ein anderes Gerät geschrieben, wird nichts überschrieben: Die
+ * Antwort ist 409 mit dem aktuellen Stand, und der Client führt beide zusammen.
+ * Ohne das Feld wird wie früher einfach geschrieben – so funktionieren auch
+ * noch offene Seiten mit altem Code.
+ */
 export const writeSave: Handler = async (request, env) => {
-  let body: { userId?: unknown; gameId?: unknown; state?: unknown };
+  let body: { userId?: unknown; gameId?: unknown; state?: unknown; baseUpdatedAt?: unknown };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -50,6 +58,11 @@ export const writeSave: Handler = async (request, env) => {
   }
 
   const { userId, gameId, state } = body;
+  const conditional = 'baseUpdatedAt' in body;
+  const base = body.baseUpdatedAt;
+  if (conditional && base !== null && typeof base !== 'string') {
+    return error(400, '"baseUpdatedAt" ist ungültig.');
+  }
   if (typeof userId !== 'string' || !userId) return error(400, '"userId" fehlt.');
   if (typeof gameId !== 'string' || !gameId) return error(400, '"gameId" fehlt.');
   if (state === undefined) return error(400, '"state" fehlt.');
@@ -61,12 +74,42 @@ export const writeSave: Handler = async (request, env) => {
   if (!user) return error(404, 'Profil nicht gefunden.');
 
   const updatedAt = new Date().toISOString();
-  await env.DB.prepare(
+
+  if (!conditional) {
+    await env.DB.prepare(
+      `INSERT INTO saves (user_id, game_id, state, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (user_id, game_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
+    )
+      .bind(userId, gameId, serialised, updatedAt)
+      .run();
+    return json({ ok: true, updatedAt });
+  }
+
+  // Prüfen und Schreiben in einer Anweisung, damit kein zweites Gerät
+  // dazwischenfunken kann. `IS` statt `=`, weil `base` null sein darf: Dann
+  // klappt es nur, wenn es noch gar keinen Stand gibt.
+  const result = await env.DB.prepare(
     `INSERT INTO saves (user_id, game_id, state, updated_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT (user_id, game_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
+     ON CONFLICT (user_id, game_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at
+     WHERE saves.updated_at IS ?`,
   )
-    .bind(userId, gameId, serialised, updatedAt)
+    .bind(userId, gameId, serialised, updatedAt, base)
     .run();
 
-  return json({ ok: true, updatedAt });
+  if (result.meta.changes > 0) return json({ ok: true, updatedAt });
+
+  const current = await env.DB.prepare(
+    'SELECT state, updated_at FROM saves WHERE user_id = ? AND game_id = ?',
+  )
+    .bind(userId, gameId)
+    .first<{ state: string; updated_at: string }>();
+
+  return json(
+    {
+      error: 'Der Spielstand wurde inzwischen woanders geändert.',
+      state: current ? JSON.parse(current.state) : null,
+      updatedAt: current?.updated_at ?? null,
+    },
+    { status: 409 },
+  );
 };

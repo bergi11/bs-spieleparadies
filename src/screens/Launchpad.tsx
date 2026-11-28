@@ -1,5 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { api, type User } from '../lib/api';
+import { adoptAll, localStates, pushAll } from '../lib/sync';
+import { useOnline } from '../lib/useOnline';
 import type { Farbschema } from '../lib/useFarbschema';
 import { GAMES } from '../games/registry';
 
@@ -20,16 +22,25 @@ export function Launchpad({
   farbschema,
   onFarbschema,
 }: Props) {
-  const [saves, setSaves] = useState<Record<string, { state: unknown }>>({});
+  const [saves, setSaves] = useState(() => localStates(user.id));
+  const online = useOnline();
 
-  // Die Kacheln zeigen den Fortschritt des aktuellen Profils. Klappt das
-  // Laden nicht, bleiben die Kacheln einfach ohne Zusatzzeile.
+  // Die Kacheln zeigen den Fortschritt des aktuellen Profils, erst aus der
+  // lokalen Kopie, dann vom Server. Nebenbei landen dabei alle Stände lokal,
+  // damit jedes Spiel auch offline mit dem richtigen Stand startet.
   useEffect(() => {
     let cancelled = false;
+    setSaves(localStates(user.id));
     api
       .loadAllSaves(user.id)
       .then(({ states }) => {
-        if (!cancelled) setSaves(states);
+        adoptAll(
+          user.id,
+          states,
+          GAMES.map((game) => game.id),
+        );
+        void pushAll();
+        if (!cancelled) setSaves(localStates(user.id));
       })
       .catch(() => undefined);
     return () => {
@@ -62,6 +73,12 @@ export function Launchpad({
           </button>
         </div>
       </header>
+
+      {!online && (
+        <p className="offline-hinweis">
+          Offline – gespielt wird lokal, abgeglichen wird, sobald wieder Netz da ist.
+        </p>
+      )}
 
       <div className="tiles">
         {GAMES.map((game) => {

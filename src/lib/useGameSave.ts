@@ -1,59 +1,66 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from './api';
+import { push, readLocal, refresh, subscribe, writeLocal } from './sync';
 
 export type SaveStatus = 'laden' | 'bereit' | 'speichert' | 'fehler';
 
 /**
- * Lädt den Spielstand eines Nutzers und schreibt Änderungen verzögert zurück.
- * Die Verzögerung bündelt schnelle Züge zu einem Schreibvorgang, statt bei
- * jedem Tastendruck die Datenbank zu belasten.
+ * Lädt den Spielstand eines Nutzers und schreibt Änderungen zurück.
+ *
+ * Jeder Zug liegt sofort lokal (siehe `sync.ts`), deshalb lässt sich auch
+ * ohne Netz spielen. Ans Netz geht er verzögert: Das bündelt schnelle Züge
+ * zu einem Schreibvorgang, statt bei jedem Tastendruck die Datenbank zu belasten.
  */
 export function useGameSave<T>(userId: string, gameId: string, fallback: T) {
-  const [state, setState] = useState<T>(fallback);
-  const [status, setStatus] = useState<SaveStatus>('laden');
+  const initial = () => readLocal(userId, gameId);
+  const [state, setState] = useState<T>(() => (initial()?.state as T | null) ?? fallback);
+  const [status, setStatus] = useState<SaveStatus>(() => (initial() ? 'bereit' : 'laden'));
 
   const timer = useRef<ReturnType<typeof setTimeout>>();
-  const pending = useRef<T>();
   const loaded = useRef(false);
+  const fallbackRef = useRef(fallback);
+  fallbackRef.current = fallback;
 
   useEffect(() => {
     let cancelled = false;
-    loaded.current = false;
-    setStatus('laden');
+    const local = readLocal(userId, gameId);
+    loaded.current = local !== null;
+    setState((local?.state as T | null) ?? fallbackRef.current);
+    setStatus(local ? 'bereit' : 'laden');
 
-    api
-      .loadSave<T>(userId, gameId)
-      .then(({ state: remote }) => {
-        if (cancelled) return;
-        setState(remote ?? fallback);
+    // Der Abgleich kann den Stand ersetzen: beim ersten Laden, oder wenn ein
+    // anderes Gerät inzwischen weitergespielt hat.
+    const stop = subscribe(userId, gameId, (next) => {
+      if (cancelled) return;
+      loaded.current = true;
+      setState((next as T | null) ?? fallbackRef.current);
+      setStatus('bereit');
+    });
+
+    void refresh(userId, gameId).then((result) => {
+      if (cancelled) return;
+      if (result === 'fehler' || (!loaded.current && result === 'offline')) {
+        // Ohne Netz und ohne lokale Kopie wissen wir nicht, ob es einen Stand
+        // gibt. Dann lieber nichts schreiben als einen echten zu überschreiben.
+        setStatus('fehler');
+      } else if (readLocal(userId, gameId)) {
         loaded.current = true;
         setStatus('bereit');
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setStatus('fehler');
-      });
+      }
+    });
 
     return () => {
       cancelled = true;
-      clearTimeout(timer.current);
+      stop();
     };
-    // `fallback` ist bewusst nicht in den Abhängigkeiten: der Startwert soll
-    // kein erneutes Laden auslösen, wenn er inline erzeugt wurde.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, gameId]);
 
   const flush = useCallback(async () => {
-    if (pending.current === undefined) return;
-    const value = pending.current;
-    pending.current = undefined;
+    clearTimeout(timer.current);
+    if (!readLocal(userId, gameId)?.dirty) return;
     setStatus('speichert');
-    try {
-      await api.putSave(userId, gameId, value);
-      setStatus('bereit');
-    } catch {
-      setStatus('fehler');
-    }
+    const result = await push(userId, gameId);
+    // Offline ist kein Fehler: Der Stand liegt lokal und geht später raus.
+    setStatus(result === 'fehler' ? 'fehler' : 'bereit');
   }, [userId, gameId]);
 
   const save = useCallback(
@@ -63,14 +70,14 @@ export function useGameSave<T>(userId: string, gameId: string, fallback: T) {
         // Vor dem ersten erfolgreichen Laden nichts zurückschreiben – sonst
         // könnte ein leerer Startzustand einen echten Spielstand überschreiben.
         if (loaded.current) {
-          pending.current = next;
+          writeLocal(userId, gameId, next);
           clearTimeout(timer.current);
-          timer.current = setTimeout(flush, 600);
+          timer.current = setTimeout(() => void flush(), 600);
         }
         return next;
       });
     },
-    [flush],
+    [userId, gameId, flush],
   );
 
   // Beim Verlassen der Seite noch Ausstehendes wegschreiben.

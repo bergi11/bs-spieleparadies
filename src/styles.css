@@ -381,6 +381,16 @@ h3 {
   gap: 1rem;
 }
 
+.offline-hinweis {
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 .avatar-button {
   padding: 0;
   border-radius: 50%;

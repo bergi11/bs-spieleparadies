@@ -1,5 +1,17 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
+
+// Der letzte geladene Stand, damit die Liste auch offline etwas zeigt.
+const CACHE_KEY = 'bsp.bestenliste';
+
+function cached(): Spieler[] | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    return raw ? (JSON.parse(raw) as Spieler[]) : null;
+  } catch {
+    return null;
+  }
+}
 import { GAMES } from '../games/registry';
 
 interface Spieler {
@@ -24,7 +36,7 @@ interface Platz {
  * diese Angabe tauchen hier gar nicht auf.
  */
 export function Bestenliste({ onExit }: { onExit: () => void }) {
-  const [spieler, setSpieler] = useState<Spieler[] | null>(null);
+  const [spieler, setSpieler] = useState<Spieler[] | null>(cached);
   const [fehler, setFehler] = useState(false);
 
   useEffect(() => {
@@ -32,6 +44,11 @@ export function Bestenliste({ onExit }: { onExit: () => void }) {
     api
       .loadScores()
       .then(({ spieler }) => {
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify(spieler));
+        } catch {
+          // Ohne Platz gibt es offline eben keine Liste.
+        }
         if (!abgebrochen) setSpieler(spieler);
       })
       .catch(() => {
@@ -56,7 +73,8 @@ export function Bestenliste({ onExit }: { onExit: () => void }) {
       </header>
 
       <div className="bestenliste">
-        {fehler && <p className="error">Bestenliste konnte nicht geladen werden.</p>}
+        {fehler && !spieler && <p className="error">Bestenliste konnte nicht geladen werden.</p>}
+        {fehler && spieler && <p className="muted">Offline – Stand vom letzten Laden.</p>}
         {!spieler && !fehler && <p className="muted">…</p>}
 
         {spieler &&

@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import type { User } from '../lib/api';
 import { Wordle } from './wordle/Wordle';
+import { mergeSaves as mergeWordle } from './wordle/logic';
 import { WordPuzzle } from './wordpuzzle/WordPuzzle';
 import { Clever } from './clever/Clever';
 import { Hangman } from './hangman/Hangman';
@@ -31,6 +32,11 @@ export interface GameDefinition {
    * zu werten ist. `text` steht in der Liste, `wert` bestimmt die Reihenfolge.
    */
   bestwert?: (state: unknown) => { wert: number; text: string } | null;
+  /**
+   * Führt zwei Stände zusammen, wenn offline auf zwei Geräten am selben Profil
+   * gespielt wurde. Ohne Angabe gewinnt der zuletzt gespielte.
+   */
+  merge?: (local: unknown, remote: unknown) => unknown;
 }
 
 /**
@@ -57,6 +63,7 @@ export const GAMES: GameDefinition[] = [
       const { won = 0, maxStreak = 0 } = s.stats;
       return { wert: won, text: `${won} gelöst · beste Serie ${maxStreak}` };
     },
+    merge: mergeWordle,
   },
   {
     id: 'wordpuzzle',
