@@ -126,7 +126,8 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     bringen eine Bombe (räumt 3x3).
   - Waudoku – nach dem Vorbild von Meowdoku, mit Hunden: je Zeile, Spalte
     und farbigem Bereich genau ein Hund, keine zwei berühren sich (auch nicht
-    über Eck). Tippen setzt ein ✕, Doppeltipp einen Hund. Drei Leckerlis;
+    über Eck). Tippen setzt ein ✕, Doppeltipp einen Hund. Die ✕ rund um
+    einen gesetzten Hund trägt der Spieler selbst ein, nicht das Spiel. Drei Leckerlis;
     jeder Fehler und jeder Tipp kostet eins und ein Viertel der Punkte
     (100/200/400 je Schwierigkeit, aufsummiert für die Bestenliste). Erst ein
     Fehler ohne Leckerli beendet das Rätsel – dann, wie beim Aufgeben, ohne
@@ -135,7 +136,11 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     `hinweisText`). Alte Partien ohne `ende`-Feld mit null Leckerlis gelten als
     verloren – so war die Regel, als sie gespeichert wurden. Leicht, Mittel
     und Schwer merken sich je ihr eigenes Rätsel im Spielstand. Die Schwierigkeit ist der
-    schwerste Kniff, den der Solver braucht (Stufen in `loese` in `logic.ts`).
+    schwerste Kniff, den der Solver braucht (Stufen in `loese` in `logic.ts`):
+    Leicht Stufe 2, Mittel Stufe 3, Schwer Stufe 4 (Annahme mit kurzer Kette).
+    Rätsel nur mit Stufe 1 und Bereiche aus einem Feld gibt es nicht mehr –
+    das war im Test zu leicht. Die Rätselnummern beginnen bei 101; 1 bis 90
+    gehörten der ersten Auflage und werden nie wieder vergeben.
     Der Erzeuger ist hier TypeScript und importiert den Solver direkt, statt
     ihn zu kopieren.
 

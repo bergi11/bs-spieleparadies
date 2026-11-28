@@ -23,30 +23,50 @@ import {
   zaehleLoesungen,
   type Raetsel,
   type Schwierigkeit,
+  type Stufe,
 } from '../src/games/waudoku/logic.ts';
 
 const OUT = new URL('../src/games/waudoku/raetsel.json', import.meta.url);
 
 /**
  * Was je Schwierigkeit gebaut wird. `stufe` ist der schwerste Kniff, den das
- * Rätsel verlangen muss – nicht nur erlauben. Ein leichtes Rätsel geht allein
- * mit "nur noch ein Feld frei" auf; ein schweres braucht mindestens einmal das
- * Abzählen über mehrere Bereiche.
+ * Rätsel verlangen muss – nicht nur erlauben (Stufen bei `loese` in
+ * `logic.ts`). Rätsel, die allein mit "nur noch ein Feld frei" aufgehen, gibt
+ * es nicht mehr: Im Test waren sie zu leicht. Leicht beginnt darum bei Stufe 2,
+ * Schwer verlangt eine Annahme mit kurzer Kette.
+ *
+ * `minBereich` ist die kleinste erlaubte Bereichsgröße. Bereiche aus einem
+ * einzigen Feld verraten ihren Hund sofort – genau das wirkte zu einfach.
  *
  * Die Reihenfolge in der Datei ist die Reihenfolge im Spiel. Innerhalb einer
- * Schwierigkeit kommen erst die kleinen Gitter, dann die großen.
+ * Schwierigkeit kommen erst die kleinen Gitter, dann die großen. Mehr als zehn
+ * Zeilen gehen nicht: Es gibt zehn Bereichsfarben.
  */
-const PLAN: { schwierigkeit: Schwierigkeit; stufe: 1 | 2 | 3; groessen: number[]; anzahl: number }[] = [
-  { schwierigkeit: 'leicht', stufe: 1, groessen: [5, 6, 7], anzahl: 30 },
-  { schwierigkeit: 'mittel', stufe: 2, groessen: [6, 7, 8], anzahl: 30 },
-  { schwierigkeit: 'schwer', stufe: 3, groessen: [8, 9, 10], anzahl: 30 },
+const PLAN: {
+  schwierigkeit: Schwierigkeit;
+  stufe: Stufe;
+  groessen: number[];
+  anzahl: number;
+  minBereich: number;
+}[] = [
+  { schwierigkeit: 'leicht', stufe: 2, groessen: [6, 7, 8], anzahl: 30, minBereich: 2 },
+  { schwierigkeit: 'mittel', stufe: 3, groessen: [8, 9, 10], anzahl: 30, minBereich: 2 },
+  { schwierigkeit: 'schwer', stufe: 4, groessen: [9, 10], anzahl: 30, minBereich: 3 },
 ];
+
+/**
+ * Die erste Auflage hatte die Nummern 1 bis 90, mit anderen Gittern und
+ * anderer Einstufung. Neue Nummern beginnen dahinter, damit eine alte Nummer
+ * in einem Spielstand nie auf ein fremdes Gitter zeigt – das Spiel fängt dann
+ * einfach beim ersten Rätsel der Stufe an.
+ */
+const ERSTE_ID = 101;
 
 /** Obergrenze an Versuchen je Gittergröße, damit das Skript nie hängt. */
 const MAX_VERSUCHE = 5_000;
 
 /** So viele Grenzänderungen bekommt ein Gitter, bevor es aufgegeben wird. */
-const NACHBESSERN = 400;
+const NACHBESSERN = 600;
 
 /**
  * Fester Startwert: derselbe Lauf ergibt dieselbe Datei. Sonst verschöben sich
@@ -120,12 +140,32 @@ function daneben(feld: number, n: number): number[] {
  * groß und rund, und die Rätsel sähen einander zum Verwechseln ähnlich. Kleine,
  * schmale Bereiche sind es, die den Einstieg geben.
  */
-function bereicheWachsen(n: number, loesung: number[]): number[] {
+function bereicheWachsen(n: number, loesung: number[], minBereich: number): number[] | null {
   const bereiche = Array<number>(n * n).fill(-1);
   loesung.forEach((c, r) => (bereiche[r * n + c] = r));
   const gier = Array.from({ length: n }, () => 0.15 + rng() ** 2 * 3);
 
-  let offen = n * n - n;
+  const randVon = (b: number) => {
+    const rand: number[] = [];
+    for (let feld = 0; feld < n * n; feld++) {
+      if (bereiche[feld] === b) {
+        for (const f of daneben(feld, n)) if (bereiche[f] === -1) rand.push(f);
+      }
+    }
+    return rand;
+  };
+
+  // Erst bekommt jeder Bereich seine Mindestgröße, reihum – sonst schnappen
+  // die gierigen den kleinen den Platz weg, bevor die überhaupt wachsen.
+  for (let groesse = 2; groesse <= minBereich; groesse++) {
+    for (let b = 0; b < n; b++) {
+      const rand = randVon(b);
+      if (rand.length === 0) return null;
+      bereiche[rand[ganz(rand.length)]] = b;
+    }
+  }
+
+  let offen = bereiche.filter((b) => b === -1).length;
   while (offen > 0) {
     // Erst den Bereich auslosen, dann eines seiner freien Randfelder.
     const summe = gier.reduce((a, b) => a + b, 0);
@@ -133,12 +173,7 @@ function bereicheWachsen(n: number, loesung: number[]): number[] {
     let b = 0;
     while (wurf > gier[b] && b < n - 1) wurf -= gier[b++];
 
-    const rand: number[] = [];
-    for (let feld = 0; feld < n * n; feld++) {
-      if (bereiche[feld] === b) {
-        for (const f of daneben(feld, n)) if (bereiche[f] === -1) rand.push(f);
-      }
-    }
+    const rand = randVon(b);
     if (rand.length === 0) {
       // Eingeschlossen – dieser Bereich wächst nicht weiter.
       gier[b] = 0;
@@ -169,14 +204,20 @@ function bereichZusammen(n: number, bereiche: number[], b: number): boolean {
 }
 
 /**
- * Wie weit ein Gitter noch von einem brauchbaren Rätsel entfernt ist: 0 heißt
- * eindeutig und ohne Raten lösbar, 1 eindeutig, aber nur mit Raten, alles ab
- * 1000 zählt die Lösungen (bis 50). Kleiner ist besser.
+ * Wie weit ein Gitter noch vom gesuchten Rätsel entfernt ist. Kleiner ist
+ * besser:
+ *
+ *   0     eindeutig, und `stufe` ist genau der schwerste nötige Kniff
+ *   1     eindeutig, aber schon mit leichteren Kniffen lösbar
+ *   2     eindeutig, aber mit den erlaubten Kniffen nicht ohne Raten
+ *   1000+ mehrere Lösungen (gezählt bis 50)
  */
-function abstand(n: number, bereiche: number[]): number {
+function abstand(n: number, bereiche: number[], stufe: Stufe): number {
   const loesungen = zaehleLoesungen(n, bereiche, 50);
   if (loesungen !== 1) return 1000 + loesungen;
-  return loese(n, bereiche).art === 'geloest' ? 0 : 1;
+  if (loese(n, bereiche, stufe).art !== 'geloest') return 2;
+  if (stufe > 1 && loese(n, bereiche, (stufe - 1) as Stufe).art === 'geloest') return 1;
+  return 0;
 }
 
 /**
@@ -185,9 +226,17 @@ function abstand(n: number, bereiche: number[]): number {
  * Nachbarbereich, und der Wechsel bleibt nur, wenn das Gitter dadurch nicht
  * schlechter wird. Die Felder der Hunde wechseln nie – die Lösung steht fest.
  */
-function nachbessern(n: number, loesung: number[], bereiche: number[]): boolean {
+function nachbessern(
+  n: number,
+  loesung: number[],
+  bereiche: number[],
+  stufe: Stufe,
+  minBereich: number,
+): boolean {
   const hunde = new Set(loesung.map((c, r) => r * n + c));
-  let jetzt = abstand(n, bereiche);
+  const groesse = Array<number>(n).fill(0);
+  for (const b of bereiche) groesse[b]++;
+  let jetzt = abstand(n, bereiche, stufe);
 
   for (let schritt = 0; schritt < NACHBESSERN && jetzt > 0; schritt++) {
     const feld = ganz(n * n);
@@ -196,14 +245,19 @@ function nachbessern(n: number, loesung: number[], bereiche: number[]): boolean 
     if (fremde.length === 0) continue;
 
     const vorher = bereiche[feld];
-    bereiche[feld] = bereiche[fremde[ganz(fremde.length)]];
+    if (groesse[vorher] <= minBereich) continue;
+    const neu = bereiche[fremde[ganz(fremde.length)]];
+    bereiche[feld] = neu;
     if (!bereichZusammen(n, bereiche, vorher)) {
       bereiche[feld] = vorher;
       continue;
     }
-    const danach = abstand(n, bereiche);
-    if (danach <= jetzt) jetzt = danach;
-    else bereiche[feld] = vorher;
+    const danach = abstand(n, bereiche, stufe);
+    if (danach <= jetzt) {
+      jetzt = danach;
+      groesse[vorher]--;
+      groesse[neu]++;
+    } else bereiche[feld] = vorher;
   }
 
   return jetzt === 0;
@@ -228,7 +282,7 @@ const signatur = (n: number, bereiche: number[]) => `${n}|${bereiche.join('')}`;
 const gesehen = new Set<string>();
 const fertige: Omit<Raetsel, 'id'>[] = [];
 
-for (const { schwierigkeit, stufe, groessen, anzahl } of PLAN) {
+for (const { schwierigkeit, stufe, groessen, anzahl, minBereich } of PLAN) {
   // Die Anzahl verteilt sich gleichmäßig auf die Größen; der Rest geht an die
   // kleinsten, damit der Einstieg in jede Schwierigkeit sanft bleibt.
   const jeGroesse = groessen.map((_, i) =>
@@ -243,8 +297,8 @@ for (const { schwierigkeit, stufe, groessen, anzahl } of PLAN) {
       versuche++;
 
       const loesung = hundeVerteilen(n);
-      const roh = bereicheWachsen(n, loesung);
-      if (!nachbessern(n, loesung, roh)) continue;
+      const roh = bereicheWachsen(n, loesung, minBereich);
+      if (!roh || !nachbessern(n, loesung, roh, stufe, minBereich)) continue;
 
       const bereiche = umnummerieren(roh);
       const kennung = signatur(n, bereiche);
@@ -272,12 +326,12 @@ for (const { schwierigkeit, stufe, groessen, anzahl } of PLAN) {
       : '–';
     console.log(
       `${schwierigkeit.padEnd(6)} ${n}×${n}: ${block.length} Rätsel aus ${versuche} Versuchen, ` +
-        `im Schnitt ${schnitt} Kniffe über Stufe 1`,
+        `im Schnitt ${schnitt} Kniffe ab Stufe 2`,
     );
   }
 }
 
-const raetsel: Raetsel[] = fertige.map((eintrag, i) => ({ id: i + 1, ...eintrag }));
+const raetsel: Raetsel[] = fertige.map((eintrag, i) => ({ id: ERSTE_ID + i, ...eintrag }));
 
 await writeFile(OUT, `${JSON.stringify({ raetsel })}\n`, 'utf8');
 

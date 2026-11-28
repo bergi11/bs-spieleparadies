@@ -10,7 +10,6 @@ import {
   abzugJeLeben,
   aufgeben,
   aufgedeckt,
-  blockiert,
   hinweisText,
   hinweisZiele,
   hundTippen,
@@ -196,7 +195,6 @@ export function Waudoku({ user, onExit }: GameProps) {
   const nummer = LISTEN[stufe].indexOf(raetsel) + 1;
   const wert = moeglichePunkte(raetsel, partie);
 
-  const gesperrt = useMemo(() => blockiert(raetsel, partie.zellen), [raetsel, partie.zellen]);
   const besetzteBereiche = useMemo(() => {
     const menge = new Set<number>();
     partie.zellen.forEach((z, feld) => z === HUND && menge.add(bereiche[feld]));
@@ -456,8 +454,6 @@ export function Waudoku({ user, onExit }: GameProps) {
                   ✕
                 </span>
               );
-            } else if (gesperrt[feld]) {
-              inhalt = <span className="wau-punkt" aria-hidden="true" />;
             }
 
             return (
@@ -806,7 +802,10 @@ function Regeln() {
       <ul>
         <li>Einmal tippen setzt ein ✕ für „hier sicher nicht“ – nochmal tippen nimmt es weg.</li>
         <li>Doppelt tippen setzt einen Hund, doppelt tippen auf einen Hund nimmt ihn wieder weg.</li>
-        <li>Punkte zeigen Felder, die durch gesetzte Hunde ohnehin ausscheiden.</li>
+        <li>
+          Ein Hund sperrt seine Zeile, seine Spalte, seinen Bereich und die acht Felder rundherum.
+          Die ✕ dafür setzt du selbst – das Spiel trägt sie nicht ein.
+        </li>
         <li>Die Köpfe oben zeigen, welcher Bereich schon seinen Hund hat.</li>
       </ul>
 
@@ -836,17 +835,21 @@ function Regeln() {
         </li>
         <li>Die Felder, aus denen der Schluss folgt, leuchten auf dem Brett.</li>
         <li>Steht irgendwo ein ✕ auf einem Hundefeld, nimmt der Tipp es zuerst weg.</li>
+        <li>Fehlen rund um einen Hund noch ✕, trägt der Tipp sie als Nächstes ein.</li>
       </ul>
 
       <h3>Für den Anfang</h3>
       <ul>
-        <li>Ein Bereich mit nur einem Feld: Dort sitzt der Hund.</li>
         <li>
           Liegt ein Bereich ganz in einer Zeile, gehört deren Hund ihm – der Rest der Zeile bekommt
           ein ✕.
         </li>
         <li>
           Würde ein Hund auf einem Feld einen ganzen Bereich zusperren, kann er dort nicht sitzen.
+        </li>
+        <li>
+          Auf Schwer hilft manchmal nur eine Annahme: Was wäre, wenn hier ein Hund säße? Folgt
+          daraus nach ein, zwei erzwungenen Hunden ein leerer Bereich, bekommt das Feld ein ✕.
         </li>
       </ul>
 
