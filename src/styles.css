@@ -19,6 +19,26 @@
   --klotz-5: #5b8cff;
   --klotz-6: #c77dff;
   --klotz-7: #ff8c42;
+  /* Die zehn Bereichsfarben von Waudoku – hell genug, dass Hunde und ✕ darauf
+     gut zu sehen sind, und verschieden genug für Nachbarbereiche. */
+  --wau-1: #ff8fa3;
+  --wau-2: #ffc971;
+  --wau-3: #f9ea6b;
+  --wau-4: #9be38f;
+  --wau-5: #7fdcd6;
+  --wau-6: #8fc1ff;
+  --wau-7: #b9a2ff;
+  --wau-8: #f5a3e6;
+  --wau-9: #ffad80;
+  --wau-10: #c8d98a;
+  --wau-rand: #12121a;
+  --wau-fell: #e3a868;
+  --wau-ohr: #8b5a3c;
+  --wau-schnauze: #fff1dc;
+  --wau-dunkel: #2b1d14;
+  --wau-zunge: #ff6f91;
+  --wau-keks: #d99a52;
+  --wau-krume: #a8692f;
   /* Was die Bildschirmtastatur verdeckt – gesetzt von `useTastatur`. */
   --tastatur: 0px;
 
@@ -2900,4 +2920,782 @@ h3 {
 
 .klotz-stat-row {
   grid-template-columns: repeat(3, 1fr);
+}
+
+/* ---------- Waudoku ---------- */
+
+.wau-anzeige {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.6rem 0.75rem 0;
+}
+
+.wau-leben {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.wau-leckerli-platz {
+  position: relative;
+  display: block;
+  width: 2.6rem;
+  height: 1.3rem;
+}
+
+.wau-leckerli {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: var(--wau-keks);
+  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.35));
+}
+
+.wau-leckerli .wau-krume {
+  fill: var(--wau-krume);
+}
+
+.wau-leckerli-leer {
+  fill: var(--absent);
+  filter: none;
+}
+
+.wau-leckerli-leer .wau-krume {
+  fill: transparent;
+}
+
+/* Das verlorene Leckerli kippt weg, zerbröselt und fällt. */
+.wau-leckerli-weg {
+  position: absolute;
+  inset: 0;
+  animation: wau-weg 0.8s ease-in forwards;
+  pointer-events: none;
+}
+
+@keyframes wau-weg {
+  0% {
+    transform: none;
+  }
+  20% {
+    transform: scale(1.25) rotate(-12deg);
+  }
+  100% {
+    transform: translateY(2.2rem) rotate(40deg) scale(0.5);
+    opacity: 0;
+  }
+}
+
+.wau-marken {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.2rem;
+}
+
+.wau-marke {
+  display: block;
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.wau-marke-neu {
+  animation: wau-plopp 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.wau-kopf {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.wau-fell {
+  fill: var(--wau-fell);
+}
+
+.wau-ohr {
+  fill: var(--wau-ohr);
+}
+
+.wau-schnauze {
+  fill: var(--wau-schnauze);
+}
+
+.wau-auge,
+.wau-nase {
+  fill: var(--wau-dunkel);
+}
+
+/* In der Leiste oben trägt jeder Kopf die Farbe seines Bereichs: als Linie,
+   solange der Hund fehlt, ausgemalt, sobald er sitzt. */
+.wau-kopf-marke .wau-fell,
+.wau-kopf-marke .wau-ohr,
+.wau-kopf-marke .wau-schnauze {
+  fill: var(--bg);
+  stroke: var(--farbe);
+  stroke-width: 2.4;
+}
+
+.wau-kopf-marke .wau-auge,
+.wau-kopf-marke .wau-nase {
+  fill: var(--farbe);
+}
+
+.wau-kopf-marke.wau-kopf-voll .wau-fell,
+.wau-kopf-marke.wau-kopf-voll .wau-ohr {
+  fill: var(--farbe);
+}
+
+.wau-kopf-marke.wau-kopf-voll .wau-schnauze {
+  fill: rgb(255 255 255 / 0.6);
+  stroke: none;
+}
+
+.wau-kopf-marke.wau-kopf-voll .wau-auge,
+.wau-kopf-marke.wau-kopf-voll .wau-nase {
+  fill: var(--wau-dunkel);
+}
+
+.wau-brett {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.6rem 0.6rem 0.4rem;
+}
+
+.wau-gitter {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--n), minmax(0, 1fr));
+  width: min(100%, 30rem);
+  aspect-ratio: 1;
+  max-height: 100%;
+  border: 3px solid var(--wau-rand);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--wau-rand);
+  box-shadow: 0 0 0 1px var(--border);
+  /* Zeichen im Feld wachsen mit der Feldgröße, egal ob 5×5 oder 10×10. */
+  container-type: inline-size;
+}
+
+.wau-feld {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--farbe);
+  border: 1px solid rgb(0 0 0 / 0.14);
+  border-radius: 0;
+  overflow: visible;
+}
+
+.wau-feld:disabled {
+  cursor: default;
+}
+
+.wau-feld:active:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+/* Bereichsgrenzen sind dick und dunkel – an ihnen liest man das Rätsel ab. */
+.wau-rand-o {
+  border-top: 3px solid var(--wau-rand);
+}
+
+.wau-rand-u {
+  border-bottom: 3px solid var(--wau-rand);
+}
+
+.wau-rand-l {
+  border-left: 3px solid var(--wau-rand);
+}
+
+.wau-rand-r {
+  border-right: 3px solid var(--wau-rand);
+}
+
+.wau-hund,
+.wau-geist {
+  display: block;
+  width: 82%;
+  height: 82%;
+  pointer-events: none;
+}
+
+.wau-hund .wau-kopf {
+  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.25));
+}
+
+.wau-kreuz {
+  font-size: calc(48cqi / var(--n));
+  font-weight: 800;
+  line-height: 1;
+  color: rgb(0 0 0 / 0.5);
+}
+
+.wau-punkt {
+  width: 14%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.22);
+}
+
+/* --- Richtig gesetzt: Der Hund ploppt hinein, Herzen springen heraus. --- */
+
+.wau-hund-neu {
+  animation: wau-plopp 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@keyframes wau-plopp {
+  0% {
+    transform: scale(0) rotate(-20deg);
+  }
+  60% {
+    transform: scale(1.25) rotate(6deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.wau-funken {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.wau-ring {
+  position: absolute;
+  inset: 10%;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  animation: wau-ring 0.55s ease-out forwards;
+}
+
+@keyframes wau-ring {
+  from {
+    transform: scale(0.4);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.wau-funke {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  font-size: calc(30cqi / var(--n));
+  line-height: 1;
+  translate: -50% -50%;
+  animation: wau-funke 0.75s ease-out forwards;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
+}
+
+.wau-funke-0 {
+  color: var(--danger);
+}
+
+.wau-funke-1 {
+  color: var(--present);
+}
+
+.wau-funke-2 {
+  color: #fff;
+}
+
+.wau-funke-3 {
+  color: var(--correct);
+}
+
+@keyframes wau-funke {
+  0% {
+    transform: rotate(var(--winkel)) translateY(0) scale(0.3);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--winkel)) translateY(calc(-110cqi / var(--n))) scale(1);
+    opacity: 0;
+  }
+}
+
+/* --- Falsch gesetzt: Das Feld blitzt rot, der Hund zittert und verschwindet,
+   zurück bleibt ein ✕. --- */
+
+.wau-feld-fehler {
+  animation: shake 0.4s ease;
+  z-index: 1;
+}
+
+.wau-feld-fehler::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--danger);
+  animation: wau-blitz 0.7s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes wau-blitz {
+  from {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.wau-geist {
+  position: absolute;
+  inset: 9%;
+  z-index: 2;
+  animation: wau-geist 0.75s ease-in forwards;
+}
+
+.wau-geist .wau-kopf {
+  filter: grayscale(1) brightness(0.8);
+}
+
+@keyframes wau-geist {
+  0% {
+    transform: scale(0.6);
+    opacity: 1;
+  }
+  20% {
+    transform: scale(1.1) rotate(-10deg);
+  }
+  40% {
+    transform: scale(1.1) rotate(10deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(40%) scale(0.4);
+    opacity: 0;
+  }
+}
+
+.wau-kreuz-spaet {
+  animation: wau-auftauchen 0.75s ease forwards;
+}
+
+@keyframes wau-auftauchen {
+  0%,
+  55% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* --- Gelöst: Alle Hunde hüpfen als Welle von oben links. --- */
+
+.wau-gitter-gewonnen .wau-hund {
+  animation: wau-huepfen 0.55s ease var(--verzug) 3;
+}
+
+@keyframes wau-huepfen {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: translateY(-22%) scale(1.15);
+  }
+}
+
+/* --- Nach dem Ende: Die fehlenden Hunde tauchen einzeln auf, auf einem
+   hellen Hof, damit man sie von den selbst gefundenen unterscheidet. --- */
+
+.wau-hund-aufgedeckt {
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.45);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.8);
+  animation: wau-plopp 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  animation-delay: calc(0.3s + var(--folge) * 0.35s);
+}
+
+/* --- Tipps: Die Felder, aus denen der Schluss folgt, leuchten; die neuen ✕
+   springen hinterher. --- */
+
+.wau-feld-quelle::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 3px #fff;
+  background: rgb(255 255 255 / 0.25);
+  animation: wau-leuchten 1.2s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes wau-leuchten {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.wau-kreuz-tipp {
+  color: var(--wau-dunkel);
+  animation: wau-plopp 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) 0.25s both;
+}
+
+.wau-tipp {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 30rem;
+  padding: 0.6rem 0.4rem 0.6rem 0.75rem;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--present);
+  animation: rise 0.25s ease;
+}
+
+.wau-tipp p {
+  flex: 1;
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+.wau-tipp-symbol {
+  font-size: 1.2rem;
+  line-height: 1.2;
+}
+
+.wau-tipp-zu {
+  flex: 0 0 auto;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.5rem 0;
+  color: var(--muted);
+}
+
+.wau-zeile {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.wau-wert {
+  min-width: 3.6rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--present);
+}
+
+/* Ohne Leckerli wird es ernst – das soll man sehen, ohne zu lesen. */
+.wau-wert-knapp {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.wau-punkte-gross {
+  margin: 0 0 0.35rem;
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--present);
+}
+
+.wau-fuss {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.2rem 0.75rem calc(0.6rem + env(safe-area-inset-bottom));
+}
+
+.wau-fuss .hint {
+  margin: 0;
+}
+
+.wau-leiste {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.wau-leiste .button {
+  min-height: 2.75rem;
+}
+
+.wau-stufen {
+  display: flex;
+  padding: 0.2rem;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.wau-stufe {
+  min-height: 2.75rem;
+  padding: 0 0.8rem;
+  border-radius: 9px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.wau-stufe-an {
+  background: var(--wau-1);
+  color: var(--wau-dunkel);
+}
+
+/* --- Der Hund auf dem Ergebnisblatt --- */
+
+.wau-ende {
+  text-align: center;
+}
+
+.wau-freude {
+  position: relative;
+  width: min(70%, 13rem);
+  margin: -0.5rem auto 0.25rem;
+}
+
+.wau-freude-hund {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.wau-freude .wau-schatten {
+  fill: rgb(0 0 0 / 0.35);
+  transform-origin: 100px 160px;
+  animation: wau-schatten 0.7s ease-in-out infinite;
+}
+
+.wau-freude .wau-fell-strich {
+  stroke: var(--wau-fell);
+}
+
+.wau-freude .wau-strich {
+  stroke: var(--wau-dunkel);
+}
+
+.wau-freude .wau-zunge {
+  fill: var(--wau-zunge);
+  transform-origin: 82px 86px;
+  animation: wau-schlecken 0.35s ease-in-out infinite alternate;
+}
+
+.wau-freude .wau-backe {
+  fill: var(--wau-zunge);
+  opacity: 0.45;
+}
+
+.wau-freude .wau-halsband {
+  stroke: var(--danger);
+}
+
+.wau-freude .wau-marke-anhaenger {
+  fill: var(--present);
+}
+
+.wau-koerper-gruppe {
+  animation: wau-sprung 0.7s ease-in-out infinite;
+}
+
+.wau-schwanz {
+  transform-origin: 150px 105px;
+  animation: wau-wedeln 0.18s ease-in-out infinite alternate;
+}
+
+.wau-kopf-gruppe {
+  transform-origin: 82px 90px;
+  animation: wau-kopf-wackeln 1.4s ease-in-out infinite;
+}
+
+.wau-ohr-links {
+  transform-origin: 56px 32px;
+  animation: wau-ohr-links 0.7s ease-in-out infinite;
+}
+
+.wau-ohr-rechts {
+  transform-origin: 108px 32px;
+  animation: wau-ohr-rechts 0.7s ease-in-out infinite;
+}
+
+@keyframes wau-sprung {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-16px);
+  }
+}
+
+@keyframes wau-schatten {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  45% {
+    transform: scaleX(0.7);
+  }
+}
+
+@keyframes wau-wedeln {
+  from {
+    transform: rotate(-18deg);
+  }
+  to {
+    transform: rotate(22deg);
+  }
+}
+
+@keyframes wau-kopf-wackeln {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes wau-ohr-links {
+  0%,
+  100% {
+    transform: rotate(18deg);
+  }
+  45% {
+    transform: rotate(42deg);
+  }
+}
+
+@keyframes wau-ohr-rechts {
+  0%,
+  100% {
+    transform: rotate(-18deg);
+  }
+  45% {
+    transform: rotate(-42deg);
+  }
+}
+
+@keyframes wau-schlecken {
+  from {
+    transform: scaleY(0.85);
+  }
+  to {
+    transform: scaleY(1.1);
+  }
+}
+
+.wau-herzen span {
+  position: absolute;
+  bottom: 55%;
+  left: calc(15% + var(--i) * 17%);
+  color: var(--danger);
+  font-size: 1.3rem;
+  opacity: 0;
+  animation: wau-herz 2.2s ease-out calc(var(--i) * 0.4s) infinite;
+}
+
+@keyframes wau-herz {
+  0% {
+    transform: translateY(0) scale(0.5);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-5rem) scale(1.2) rotate(15deg);
+    opacity: 0;
+  }
+}
+
+/* Verloren: kein Sprung, Kopf und Ohren hängen, der Schwanz auch. */
+.wau-freude-traurig .wau-koerper-gruppe,
+.wau-freude-traurig .wau-schatten,
+.wau-freude-traurig .wau-ohr-links,
+.wau-freude-traurig .wau-ohr-rechts {
+  animation: none;
+}
+
+.wau-freude-traurig .wau-kopf-gruppe {
+  animation: wau-seufzen 2.4s ease-in-out infinite;
+}
+
+.wau-freude-traurig .wau-ohr-links {
+  transform: rotate(8deg);
+}
+
+.wau-freude-traurig .wau-ohr-rechts {
+  transform: rotate(-8deg);
+}
+
+.wau-freude-traurig .wau-schwanz {
+  animation: none;
+  transform: rotate(95deg);
+}
+
+@keyframes wau-seufzen {
+  0%,
+  100% {
+    transform: translateY(6px) rotate(-4deg);
+  }
+  50% {
+    transform: translateY(9px) rotate(-7deg);
+  }
+}
+
+@media (max-width: 380px) {
+  .wau-stufe {
+    padding: 0 0.55rem;
+  }
+
+  .wau-marke {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wau-hund-neu,
+  .wau-marke-neu,
+  .wau-leckerli-weg,
+  .wau-feld-fehler,
+  .wau-geist,
+  .wau-gitter-gewonnen .wau-hund,
+  .wau-koerper-gruppe,
+  .wau-schwanz,
+  .wau-kopf-gruppe,
+  .wau-ohr-links,
+  .wau-ohr-rechts,
+  .wau-freude .wau-zunge,
+  .wau-freude .wau-schatten,
+  .wau-herzen span,
+  .wau-hund-aufgedeckt,
+  .wau-kreuz-tipp,
+  .wau-feld-quelle::before {
+    animation: none;
+  }
+
+  .wau-funke,
+  .wau-ring,
+  .wau-geist,
+  .wau-herzen,
+  .wau-leckerli-weg {
+    display: none;
+  }
 }

@@ -1,0 +1,355 @@
+/**
+ * Prüft die erzeugten Rätsel von "Waudoku" gegen den Regelkern des Spiels.
+ *
+ *   npm run check:waudoku
+ *
+ * Der Erzeuger benutzt denselben Solver wie das Spiel. Was der Solver falsch
+ * macht, würde der Erzeuger also gutgläubig übernehmen – darum zählt hier
+ * zusätzlich eine stumpfe Suche die Lösungen nach, ohne einen einzigen Kniff.
+ * Erst wenn beide auf genau die mitgelieferte Lösung kommen, gilt ein Rätsel.
+ */
+import {
+  HUND,
+  KREUZ,
+  LEBEN,
+  PUNKTE,
+  aufgeben,
+  aufgedeckt,
+  bereicheZusammenhaengend,
+  blockiert,
+  hinweisText,
+  hinweisZiele,
+  hundTippen,
+  kreuzTippen,
+  loese,
+  loesungsFelder,
+  nachbarn,
+  naechsterHinweis,
+  neuePartie,
+  partieLaden,
+  punkte,
+  status,
+  tippKaufen,
+  zaehleLoesungen,
+  type Zelle,
+  type Daten,
+  type Partie,
+  type Raetsel,
+} from '../src/games/waudoku/logic.ts';
+import raetselJson from '../src/games/waudoku/raetsel.json' with { type: 'json' };
+
+const DATEN = raetselJson as Daten;
+
+let fehler = 0;
+
+function pruefe(name: string, ist: unknown, soll: unknown) {
+  const gleich = JSON.stringify(ist) === JSON.stringify(soll);
+  if (!gleich) fehler++;
+  console.log(
+    `${gleich ? '  ok  ' : 'FEHLER'}  ${name}` +
+      `${gleich ? '' : `  ist=${JSON.stringify(ist)} soll=${JSON.stringify(soll)}`}`,
+  );
+}
+
+const ids = (liste: Raetsel[]) => liste.map((r) => r.id);
+
+// ---------------------------------------------------------------- Aufbau
+
+pruefe(
+  'Die Nummern laufen lückenlos',
+  ids(DATEN.raetsel),
+  DATEN.raetsel.map((_, i) => i + 1),
+);
+
+pruefe(
+  'Alle Rätsel haben passende Feldzahlen',
+  ids(
+    DATEN.raetsel.filter(
+      (r) => r.n < 5 || r.n > 10 || r.bereiche.length !== r.n * r.n || r.loesung.length !== r.n,
+    ),
+  ),
+  [],
+);
+
+pruefe(
+  'Jedes Rätsel hat genau n Bereiche',
+  ids(
+    DATEN.raetsel.filter((r) => {
+      const benutzt = new Set(r.bereiche);
+      return benutzt.size !== r.n || r.bereiche.some((b) => b < 0 || b >= r.n);
+    }),
+  ),
+  [],
+);
+
+pruefe(
+  'Jeder Bereich hängt in sich zusammen',
+  ids(DATEN.raetsel.filter((r) => !bereicheZusammenhaengend(r.n, r.bereiche))),
+  [],
+);
+
+const STUFEN = ['leicht', 'mittel', 'schwer'];
+pruefe(
+  'Die Schwierigkeiten stehen in aufsteigender Reihenfolge',
+  DATEN.raetsel.every(
+    (r, i) =>
+      i === 0 || STUFEN.indexOf(r.schwierigkeit) >= STUFEN.indexOf(DATEN.raetsel[i - 1].schwierigkeit),
+  ),
+  true,
+);
+
+// ---------------------------------------------------------------- Lösung
+
+function regelwidrig(r: Raetsel): boolean {
+  const felder = loesungsFelder(r);
+  if (new Set(r.loesung).size !== r.n) return true;
+  if (r.loesung.some((c) => c < 0 || c >= r.n)) return true;
+  if (new Set(felder.map((f) => r.bereiche[f])).size !== r.n) return true;
+  const hunde = new Set(felder);
+  return felder.some((f) => nachbarn(f, r.n).some((x) => hunde.has(x)));
+}
+
+pruefe(
+  'Die Lösung hält alle Regeln ein',
+  ids(DATEN.raetsel.filter(regelwidrig)),
+  [],
+);
+
+pruefe(
+  'Die stumpfe Suche findet genau eine Lösung',
+  ids(DATEN.raetsel.filter((r) => zaehleLoesungen(r.n, r.bereiche, 2) !== 1)),
+  [],
+);
+
+const nichtLoesbar: number[] = [];
+const andereLoesung: number[] = [];
+const falscheStufe: number[] = [];
+const STUFE_ZU = { leicht: 1, mittel: 2, schwer: 3 } as const;
+
+for (const r of DATEN.raetsel) {
+  const ergebnis = loese(r.n, r.bereiche);
+  if (ergebnis.art !== 'geloest') {
+    nichtLoesbar.push(r.id);
+    continue;
+  }
+  if (ergebnis.hunde.join(',') !== loesungsFelder(r).join(',')) andereLoesung.push(r.id);
+  if (ergebnis.stufe !== STUFE_ZU[r.schwierigkeit]) falscheStufe.push(r.id);
+}
+
+pruefe('Jedes Rätsel geht ohne Raten auf', nichtLoesbar, []);
+pruefe('Es kommt die mitgelieferte Lösung heraus', andereLoesung, []);
+pruefe('Die Schwierigkeit passt zum schwersten nötigen Kniff', falscheStufe, []);
+
+// Die Gegenrichtung: Ein Rätsel einer Stufe darf mit den Kniffen darunter
+// nicht aufgehen – sonst wäre es falsch einsortiert.
+pruefe(
+  'Mittlere und schwere Rätsel gehen mit weniger Kniffen nicht auf',
+  ids(
+    DATEN.raetsel.filter(
+      (r) =>
+        r.schwierigkeit !== 'leicht' &&
+        loese(r.n, r.bereiche, (STUFE_ZU[r.schwierigkeit] - 1) as 1 | 2).art === 'geloest',
+    ),
+  ),
+  [],
+);
+
+// Ein Gitter mit zwei Lösungen: Zwei Bereiche teilen sich die Felder so, dass
+// der Solver nichts festmachen kann. Er muss "offen" melden, nicht raten.
+{
+  const n = 4;
+  // Zwei senkrechte Hälften links und rechts, je zwei Bereiche – beide
+  // Spiegelungen der Lösung 1,3,0,2 / 2,0,3,1 passen hinein.
+  const bereiche = [0, 0, 1, 1, 0, 0, 1, 1, 2, 2, 3, 3, 2, 2, 3, 3];
+  pruefe('Die stumpfe Suche sieht beide Lösungen', zaehleLoesungen(n, bereiche, 5), 2);
+  pruefe('Der Solver rät bei zwei Lösungen nicht', loese(n, bereiche).art, 'offen');
+}
+
+// ------------------------------------------------------- Spielen
+
+const probe = DATEN.raetsel[0];
+const richtig = loesungsFelder(probe);
+const falsch = Array.from({ length: probe.n * probe.n }, (_, f) => f).filter(
+  (f) => !richtig.includes(f),
+);
+
+let partie: Partie = neuePartie(probe);
+pruefe('Eine neue Partie hat volle Leben', partie.leben, LEBEN);
+pruefe('Eine neue Partie läuft', status(probe, partie), 'laeuft');
+
+let zug = hundTippen(probe, partie, falsch[0]);
+pruefe('Ein falscher Hund kostet ein Leben', zug.partie.leben, LEBEN - 1);
+pruefe('Ein falscher Hund hinterlässt ein ✕', zug.partie.zellen[falsch[0]], KREUZ);
+pruefe('Ein falscher Hund meldet einen Fehler', zug.ergebnis, 'fehler');
+
+zug = hundTippen(probe, zug.partie, richtig[0]);
+pruefe('Ein richtiger Hund bleibt sitzen', zug.partie.zellen[richtig[0]], HUND);
+pruefe('Ein richtiger Hund kostet nichts', zug.partie.leben, LEBEN - 1);
+
+const gesperrt = blockiert(probe, zug.partie.zellen);
+pruefe(
+  'Rund um einen Hund ist alles gesperrt',
+  nachbarn(richtig[0], probe.n).every((f) => gesperrt[f]),
+  true,
+);
+pruefe('Andere Lösungsfelder bleiben frei', richtig.slice(1).some((f) => gesperrt[f]), false);
+
+zug = hundTippen(probe, zug.partie, richtig[0]);
+pruefe('Nochmal tippen nimmt den Hund weg', zug.ergebnis, 'entfernt');
+
+zug = kreuzTippen(probe, zug.partie, falsch[1]);
+pruefe('Ein ✕ lässt sich setzen', zug.partie.zellen[falsch[1]], KREUZ);
+zug = kreuzTippen(probe, zug.partie, falsch[1]);
+pruefe('… und wieder wegnehmen', zug.ergebnis, 'geleert');
+
+partie = zug.partie;
+for (const f of richtig) partie = hundTippen(probe, partie, f).partie;
+pruefe('Alle Hunde gesetzt heißt gewonnen', status(probe, partie), 'gewonnen');
+pruefe(
+  'Nach dem Sieg passiert beim Tippen nichts mehr',
+  hundTippen(probe, partie, falsch[2]).ergebnis,
+  'nichts',
+);
+
+partie = neuePartie(probe);
+for (let i = 0; i < LEBEN; i++) partie = hundTippen(probe, partie, falsch[i]).partie;
+pruefe('Ohne Leckerli geht es noch weiter', status(probe, partie), 'laeuft');
+partie = hundTippen(probe, partie, falsch[LEBEN]).partie;
+pruefe('Der Fehler danach beendet das Rätsel', status(probe, partie), 'verloren');
+pruefe('Verloren bringt keine Punkte', punkte(probe, partie), 0);
+pruefe('Verloren deckt alle Hunde auf', aufgedeckt(probe, partie), richtig);
+
+// ------------------------------------------------------- Punkte
+
+partie = neuePartie(probe);
+for (const f of richtig) partie = hundTippen(probe, partie, f).partie;
+pruefe('Fehlerfrei gibt die volle Punktzahl', punkte(probe, partie), PUNKTE[probe.schwierigkeit]);
+
+partie = hundTippen(probe, neuePartie(probe), falsch[0]).partie;
+for (const f of richtig) partie = hundTippen(probe, partie, f).partie;
+pruefe(
+  'Ein Fehler kostet ein Viertel',
+  punkte(probe, partie),
+  (PUNKTE[probe.schwierigkeit] * 3) / 4,
+);
+
+const schwer = DATEN.raetsel.find((r) => r.schwierigkeit === 'schwer')!;
+pruefe('Schwer ist mehr wert als leicht', PUNKTE.schwer > PUNKTE.mittel && PUNKTE.mittel > PUNKTE.leicht, true);
+
+partie = hundTippen(probe, neuePartie(probe), richtig[0]).partie;
+partie = aufgeben(probe, partie);
+pruefe('Aufgeben beendet das Rätsel', status(probe, partie), 'aufgegeben');
+pruefe('Aufgeben bringt keine Punkte', punkte(probe, partie), 0);
+pruefe('Aufgedeckt werden nur die fehlenden Hunde', aufgedeckt(probe, partie), richtig.slice(1));
+
+// ------------------------------------------------------- Tipps
+
+partie = tippKaufen(probe, neuePartie(probe))!.partie;
+pruefe('Ein Tipp kostet ein Leckerli', partie.leben, LEBEN - 1);
+pruefe(
+  'Ohne Leckerli gibt es keinen Tipp',
+  tippKaufen(probe, { ...neuePartie(probe), leben: 0 }),
+  null,
+);
+
+{
+  const zellen: Zelle[] = neuePartie(probe).zellen;
+  zellen[richtig[1]] = KREUZ;
+  const h = naechsterHinweis(probe, zellen);
+  pruefe('Ein ✕ auf einem Hundefeld wird zuerst gemeldet', [h.art, hinweisZiele(h)], [
+    'falschesKreuz',
+    [richtig[1]],
+  ]);
+}
+
+/**
+ * Tipp für Tipp vom leeren Brett bis zur Lösung: Jeder muss etwas bewegen,
+ * darf nie ein Lösungsfeld streichen und muss ohne den Notnagel auskommen.
+ * Leckerlis spielen hier keine Rolle – es geht um die Schlüsse selbst.
+ */
+const tippFehler: string[] = [];
+const tippStufen = new Map<string, number>();
+const name = (b: number) => `B${b + 1}`;
+
+for (const r of DATEN.raetsel) {
+  const loesung = new Set(loesungsFelder(r));
+  const zellen: Zelle[] = neuePartie(r).zellen;
+  for (let runde = 0; zellen.filter((z) => z === HUND).length < r.n; runde++) {
+    if (runde > r.n * r.n) {
+      tippFehler.push(`${r.id}: kein Ende`);
+      break;
+    }
+    const h = naechsterHinweis(r, zellen);
+    const text = hinweisText(h, r.n, name);
+    tippStufen.set(h.art, (tippStufen.get(h.art) ?? 0) + 1);
+    if (h.art === 'verraten' || h.art === 'falschesKreuz') {
+      tippFehler.push(`${r.id}: ${h.art}`);
+      break;
+    }
+    if (!text || text.includes('undefined')) tippFehler.push(`${r.id}: Text "${text}"`);
+    const ziele = hinweisZiele(h);
+    if (ziele.length === 0) tippFehler.push(`${r.id}: Tipp ohne Wirkung`);
+    if (h.art === 'einzeln') {
+      if (!loesung.has(h.hund)) tippFehler.push(`${r.id}: falscher Hund`);
+      zellen[h.hund] = HUND;
+    } else {
+      if (ziele.some((f) => loesung.has(f))) tippFehler.push(`${r.id}: Lösungsfeld gestrichen`);
+      if (ziele.some((f) => zellen[f] !== 0)) tippFehler.push(`${r.id}: schon belegtes Feld`);
+      for (const f of ziele) zellen[f] = KREUZ;
+    }
+  }
+}
+pruefe('Tipps allein führen jedes Rätsel sauber zur Lösung', tippFehler.slice(0, 5), []);
+console.log(
+  '        Tipparten:',
+  [...tippStufen.entries()].map(([art, anzahl]) => `${art} ${anzahl}`).join(', '),
+);
+
+// Ein paar Erklärungen zum Anschauen.
+for (const r of [DATEN.raetsel[40], schwer]) {
+  const zellen: Zelle[] = neuePartie(r).zellen;
+  for (let i = 0; i < 40; i++) {
+    const h = naechsterHinweis(r, zellen);
+    if (h.art !== 'einzeln' && h.art !== 'verraten' && h.art !== 'falschesKreuz') {
+      if (h.art === 'fegtLeer' || h.stufe === 3 || i > 30) console.log('        »' + hinweisText(h, r.n, name) + '«');
+      for (const f of h.weg) zellen[f] = KREUZ;
+    } else if (h.art === 'einzeln') zellen[h.hund] = HUND;
+    else break;
+    if (zellen.filter((z) => z === HUND).length === r.n) break;
+  }
+}
+
+// ------------------------------------------------------- Laden
+
+pruefe('Kaputter Stand ergibt eine neue Partie', partieLaden(probe, { zellen: [1, 2] }), neuePartie(probe));
+pruefe('Gar kein Stand ergibt eine neue Partie', partieLaden(probe, null), neuePartie(probe));
+
+const geschummelt = neuePartie(probe);
+geschummelt.zellen[falsch[0]] = HUND;
+geschummelt.zellen[richtig[0]] = HUND;
+const geladen = partieLaden(probe, { ...geschummelt, leben: 99 });
+pruefe('Ein falscher Hund im Stand wird nicht übernommen', geladen.zellen[falsch[0]], 0);
+pruefe('Ein richtiger Hund im Stand bleibt', geladen.zellen[richtig[0]], HUND);
+pruefe('Leben werden auf das Erlaubte begrenzt', geladen.leben, LEBEN);
+
+const alt = { zellen: neuePartie(probe).zellen, leben: 0, tipps: 0 };
+pruefe('Ein alter Stand ohne Leckerli bleibt verloren', status(probe, partieLaden(probe, alt)), 'verloren');
+pruefe(
+  'Ein neuer Stand ohne Leckerli läuft weiter',
+  status(probe, partieLaden(probe, { ...alt, ende: null })),
+  'laeuft',
+);
+
+// ------------------------------------------------------------------ Fazit
+
+const zaehlung = new Map<string, number>();
+for (const r of DATEN.raetsel) {
+  const schluessel = `${r.schwierigkeit} ${r.n}×${r.n}`;
+  zaehlung.set(schluessel, (zaehlung.get(schluessel) ?? 0) + 1);
+}
+console.log(
+  `\n${DATEN.raetsel.length} Rätsel geprüft: ` +
+    [...zaehlung.entries()].map(([k, anzahl]) => `${anzahl}× ${k}`).join(', '),
+);
+console.log(fehler === 0 ? 'Alle Prüfungen bestanden.' : `${fehler} Prüfung(en) fehlgeschlagen.`);
+process.exit(fehler === 0 ? 0 : 1);

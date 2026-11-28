@@ -1,0 +1,858 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import type { GameProps } from '../registry';
+import { useGameSave } from '../../lib/useGameSave';
+import { RegelnKnopf, Spielregeln } from '../../components/Spielregeln';
+import {
+  HUND,
+  KREUZ,
+  LEBEN,
+  PUNKTE,
+  abzugJeLeben,
+  aufgeben,
+  aufgedeckt,
+  blockiert,
+  hinweisText,
+  hinweisZiele,
+  hundTippen,
+  kreuzTippen,
+  moeglichePunkte,
+  neuePartie,
+  partieLaden,
+  punkte,
+  spalteVon,
+  status as statusVon,
+  tippKaufen,
+  zeileVon,
+  type Daten,
+  type Hinweis,
+  type Partie,
+  type Raetsel,
+  type Schwierigkeit,
+  type Status,
+} from './logic';
+import raetselJson from './raetsel.json';
+
+const DATEN = raetselJson as Daten;
+
+const STUFEN: { id: Schwierigkeit; name: string }[] = [
+  { id: 'leicht', name: 'Leicht' },
+  { id: 'mittel', name: 'Mittel' },
+  { id: 'schwer', name: 'Schwer' },
+];
+
+/**
+ * Wie die Tipps die Bereiche nennen. Die Reihenfolge folgt `--wau-1` bis
+ * `--wau-10` in `styles.css` – wer dort eine Farbe tauscht, tauscht hier den
+ * Namen mit.
+ */
+const BEREICH_NAMEN = [
+  'Rosa',
+  'Apricot',
+  'Gelb',
+  'Grün',
+  'Türkis',
+  'Blau',
+  'Lila',
+  'Pink',
+  'Orange',
+  'Oliv',
+];
+
+const LISTEN: Record<Schwierigkeit, Raetsel[]> = {
+  leicht: DATEN.raetsel.filter((r) => r.schwierigkeit === 'leicht'),
+  mittel: DATEN.raetsel.filter((r) => r.schwierigkeit === 'mittel'),
+  schwer: DATEN.raetsel.filter((r) => r.schwierigkeit === 'schwer'),
+};
+
+/**
+ * So lange darf zwischen zwei Tipps auf dasselbe Feld liegen, damit es als
+ * Doppeltipp zählt. Länger fühlt sich das ✕ träge an, kürzer schafft man den
+ * Doppeltipp mit dem Daumen nebenbei nicht mehr sicher.
+ */
+const DOPPELTIPP_MS = 320;
+
+/** Der Jubel auf dem Brett soll zu sehen sein, bevor das Blatt ihn verdeckt. */
+const BLATT_VERZUG_MS = 1200;
+
+/** Abstand, in dem nach dem Ende die fehlenden Hunde einzeln auftauchen. */
+const AUFDECKEN_MS = 350;
+
+/** So lange wartet ein Knopf mit Rückfrage auf den zweiten Druck. */
+const RUECKFRAGE_MS = 3000;
+
+export interface WaudokuStats {
+  gespielt: number;
+  geloest: number;
+  /** Gelöst, ohne ein Leckerli zu verlieren – also auch ohne Tipp. */
+  makellos: number;
+  serie: number;
+  besteSerie: number;
+  /** Summe aller gewonnenen Punkte; zählt für die Bestenliste. */
+  punkte: number;
+}
+
+/** Wo man in einer Schwierigkeit gerade steht. */
+interface Platz {
+  /** Die `id` des Rätsels – bleibt stabil, auch wenn die Liste wächst. */
+  raetsel: number;
+  partie: Partie | null;
+}
+
+export interface WaudokuSave {
+  stufe: Schwierigkeit;
+  /** Jede Schwierigkeit merkt sich ihr eigenes Rätsel, damit Wechseln nichts kostet. */
+  plaetze: Partial<Record<Schwierigkeit, Platz>>;
+  stats: WaudokuStats;
+}
+
+const LEERE_STATS: WaudokuStats = {
+  gespielt: 0,
+  geloest: 0,
+  makellos: 0,
+  serie: 0,
+  besteSerie: 0,
+  punkte: 0,
+};
+
+const EMPTY: WaudokuSave = { stufe: 'leicht', plaetze: {}, stats: LEERE_STATS };
+
+const gueltigeStufe = (wert: unknown): Schwierigkeit =>
+  STUFEN.some((s) => s.id === wert) ? (wert as Schwierigkeit) : 'leicht';
+
+/** Ältere Stände kennen noch keine Punkte – sie fangen bei null an. */
+const statsVon = (roh: Partial<WaudokuStats> | undefined): WaudokuStats => ({
+  ...LEERE_STATS,
+  ...roh,
+});
+
+/** Das Rätsel eines Platzes; fehlt es nach neu erzeugten Daten, das erste der Stufe. */
+function raetselVon(stufe: Schwierigkeit, platz: Platz | undefined): Raetsel {
+  const liste = LISTEN[stufe];
+  return liste.find((r) => r.id === platz?.raetsel) ?? liste[0];
+}
+
+function partieVon(raetsel: Raetsel, platz: Platz | undefined): Partie {
+  return platz?.raetsel === raetsel.id ? partieLaden(raetsel, platz.partie) : neuePartie(raetsel);
+}
+
+function merken(stats: WaudokuStats, raetsel: Raetsel, partie: Partie): WaudokuStats {
+  const gewonnen = statusVon(raetsel, partie) === 'gewonnen';
+  const serie = gewonnen ? stats.serie + 1 : 0;
+  return {
+    gespielt: stats.gespielt + 1,
+    geloest: stats.geloest + (gewonnen ? 1 : 0),
+    makellos: stats.makellos + (gewonnen && partie.leben === LEBEN ? 1 : 0),
+    serie,
+    besteSerie: Math.max(stats.besteSerie, serie),
+    punkte: stats.punkte + punkte(raetsel, partie),
+  };
+}
+
+type Effekt = { feld: number; art: 'richtig' | 'falsch'; nr: number };
+
+/** Ein Knopf, der erst beim zweiten Druck innerhalb kurzer Zeit auslöst. */
+function useRueckfrage(): [boolean, (aktion: () => void) => void, () => void] {
+  const [offen, setOffen] = useState(false);
+  useEffect(() => {
+    if (!offen) return;
+    const timer = setTimeout(() => setOffen(false), RUECKFRAGE_MS);
+    return () => clearTimeout(timer);
+  }, [offen]);
+  const druecken = (aktion: () => void) => {
+    if (offen) {
+      setOffen(false);
+      aktion();
+    } else setOffen(true);
+  };
+  return [offen, druecken, () => setOffen(false)];
+}
+
+export function Waudoku({ user, onExit }: GameProps) {
+  const { state: save, save: persist, status: speicher } = useGameSave<WaudokuSave>(
+    user.id,
+    'waudoku',
+    EMPTY,
+  );
+
+  const [zeigeHilfe, setZeigeHilfe] = useState(false);
+  const [zeigeStats, setZeigeStats] = useState(false);
+  const [blattBereit, setBlattBereit] = useState(false);
+  const [blattZu, setBlattZu] = useState(false);
+  const [effekt, setEffekt] = useState<Effekt | null>(null);
+  const [leckerliWeg, setLeckerliWeg] = useState<{ index: number; nr: number } | null>(null);
+  const [hinweis, setHinweis] = useState<{ hinweis: Hinweis; nr: number } | null>(null);
+  const [tippFrage, tippDruecken, tippVergessen] = useRueckfrage();
+  const [aufgebenFrage, aufgebenDruecken, aufgebenVergessen] = useRueckfrage();
+
+  const stufe = gueltigeStufe(save.stufe);
+  const platz = save.plaetze?.[stufe];
+  const raetsel = raetselVon(stufe, platz);
+  const partie = useMemo(() => partieVon(raetsel, platz), [raetsel, platz]);
+  const { n, bereiche } = raetsel;
+  const stats = statsVon(save.stats);
+
+  const zustand = statusVon(raetsel, partie);
+  const laeuft = zustand === 'laeuft' && speicher !== 'laden';
+  const nummer = LISTEN[stufe].indexOf(raetsel) + 1;
+  const wert = moeglichePunkte(raetsel, partie);
+
+  const gesperrt = useMemo(() => blockiert(raetsel, partie.zellen), [raetsel, partie.zellen]);
+  const besetzteBereiche = useMemo(() => {
+    const menge = new Set<number>();
+    partie.zellen.forEach((z, feld) => z === HUND && menge.add(bereiche[feld]));
+    return menge;
+  }, [bereiche, partie.zellen]);
+
+  /** Nach dem Ende: welcher fehlende Hund als wievielter auftaucht. */
+  const aufdecken = useMemo(() => {
+    const reihenfolge = new Map<number, number>();
+    aufgedeckt(raetsel, partie).forEach((feld, i) => reihenfolge.set(feld, i));
+    return reihenfolge;
+  }, [raetsel, partie]);
+
+  /** Welche Kanten eines Feldes eine Bereichsgrenze sind – die werden dick. */
+  const raender = useMemo(
+    () =>
+      bereiche.map((b, feld) => {
+        const r = zeileVon(feld, n);
+        const c = spalteVon(feld, n);
+        const klassen: string[] = [];
+        if (r > 0 && bereiche[feld - n] !== b) klassen.push('wau-rand-o');
+        if (r < n - 1 && bereiche[feld + n] !== b) klassen.push('wau-rand-u');
+        if (c > 0 && bereiche[feld - 1] !== b) klassen.push('wau-rand-l');
+        if (c < n - 1 && bereiche[feld + 1] !== b) klassen.push('wau-rand-r');
+        return klassen.join(' ');
+      }),
+    [bereiche, n],
+  );
+
+  const quelle = useMemo(() => new Set(hinweis?.hinweis.quelle ?? []), [hinweis]);
+  const ziele = useMemo(() => new Set(hinweis ? hinweisZiele(hinweis.hinweis) : []), [hinweis]);
+
+  // Das Ergebnisblatt kommt erst, wenn der Jubel oder das Aufdecken zu sehen war.
+  const verzug = BLATT_VERZUG_MS + aufdecken.size * AUFDECKEN_MS;
+  useEffect(() => {
+    if (zustand === 'laeuft') {
+      setBlattBereit(false);
+      setBlattZu(false);
+      return;
+    }
+    const timer = setTimeout(() => setBlattBereit(true), verzug);
+    return () => clearTimeout(timer);
+  }, [zustand, raetsel.id, verzug]);
+
+  useEffect(() => {
+    if (!effekt) return;
+    const timer = setTimeout(() => setEffekt(null), 900);
+    return () => clearTimeout(timer);
+  }, [effekt]);
+
+  const effektNr = useRef(0);
+  const zeigen = (feld: number, art: Effekt['art']) => {
+    effektNr.current++;
+    setEffekt({ feld, art, nr: effektNr.current });
+    if (art === 'falsch') navigator.vibrate?.(120);
+  };
+
+  const leckerliVerlieren = (uebrig: number) => {
+    effektNr.current++;
+    setLeckerliWeg({ index: uebrig, nr: effektNr.current });
+  };
+
+  /** Schreibt die neue Partie weg und zählt ein Ende genau einmal mit. */
+  const uebernehmen = useCallback(
+    (neu: Partie) => {
+      persist((vorher) => {
+        const s = gueltigeStufe(vorher.stufe);
+        const alt = partieVon(raetsel, vorher.plaetze?.[s]);
+        const statsVorher = statsVon(vorher.stats);
+        const geradeZuEnde =
+          statusVon(raetsel, alt) === 'laeuft' && statusVon(raetsel, neu) !== 'laeuft';
+        return {
+          ...vorher,
+          stufe: s,
+          plaetze: { ...vorher.plaetze, [s]: { raetsel: raetsel.id, partie: neu } },
+          stats: geradeZuEnde ? merken(statsVorher, raetsel, neu) : statsVorher,
+        };
+      });
+    },
+    [persist, raetsel],
+  );
+
+  /**
+   * Einfacher Tipp setzt oder nimmt ein ✕, Doppeltipp setzt oder nimmt einen
+   * Hund. Der erste Tipp wirkt sofort – sonst fühlte sich jedes ✕ verzögert
+   * an. Kommt der zweite, wird der erste zurückgenommen und der Hund gesetzt.
+   */
+  const letzterTipp = useRef<{ feld: number; zeit: number; vorher: Partie } | null>(null);
+
+  const feldTippen = (feld: number) => {
+    if (!laeuft) return;
+    setHinweis(null);
+    tippVergessen();
+    aufgebenVergessen();
+    const jetzt = performance.now();
+    const letzter = letzterTipp.current;
+
+    if (letzter && letzter.feld === feld && jetzt - letzter.zeit < DOPPELTIPP_MS) {
+      letzterTipp.current = null;
+      const zug = hundTippen(raetsel, letzter.vorher, feld);
+      if (zug.ergebnis === 'gesetzt') zeigen(feld, 'richtig');
+      if (zug.ergebnis === 'fehler') {
+        zeigen(feld, 'falsch');
+        if (zug.partie.leben < letzter.vorher.leben) leckerliVerlieren(zug.partie.leben);
+      }
+      uebernehmen(zug.partie);
+      return;
+    }
+
+    letzterTipp.current = { feld, zeit: jetzt, vorher: partie };
+    const zug = kreuzTippen(raetsel, partie, feld);
+    if (zug.ergebnis !== 'nichts') uebernehmen(zug.partie);
+  };
+
+  const tippNehmen = () => {
+    const gekauft = tippKaufen(raetsel, partie);
+    if (!gekauft) return;
+    letzterTipp.current = null;
+    effektNr.current++;
+    setHinweis({ hinweis: gekauft.hinweis, nr: effektNr.current });
+    leckerliVerlieren(gekauft.partie.leben);
+    const h = gekauft.hinweis;
+    if (h.art === 'einzeln' || h.art === 'verraten') zeigen(h.hund, 'richtig');
+    uebernehmen(gekauft.partie);
+  };
+
+  const aufgebenJetzt = () => {
+    letzterTipp.current = null;
+    setHinweis(null);
+    uebernehmen(aufgeben(raetsel, partie));
+  };
+
+  const wechseln = (ziel: Schwierigkeit, raetselId: number | null) => {
+    letzterTipp.current = null;
+    setEffekt(null);
+    setHinweis(null);
+    setZeigeStats(false);
+    tippVergessen();
+    aufgebenVergessen();
+    persist((vorher) => {
+      const plaetze = { ...vorher.plaetze };
+      if (raetselId !== null) plaetze[ziel] = { raetsel: raetselId, partie: null };
+      return { ...vorher, stufe: ziel, plaetze };
+    });
+  };
+
+  const naechstes = () => {
+    const liste = LISTEN[stufe];
+    const folge = liste[(liste.indexOf(raetsel) + 1) % liste.length];
+    wechseln(stufe, folge.id);
+  };
+
+  const gesetzt = partie.zellen.filter((z) => z === HUND).length;
+  const bereichName = (b: number) => BEREICH_NAMEN[b] ?? `Nr. ${b + 1}`;
+
+  return (
+    <div className="game wau">
+      <header className="game-bar game-bar-raster">
+        <button className="icon-button" onClick={onExit} aria-label="Zurück zum Launchpad">
+          ←
+        </button>
+        <div className="game-bar-title">
+          <strong>Waudoku</strong>
+          <span>
+            {STUFEN.find((s) => s.id === stufe)?.name} · Rätsel {nummer} · {n}×{n}
+          </span>
+        </div>
+        <div className="kopf-knoepfe">
+          <RegelnKnopf onClick={() => setZeigeHilfe(true)} />
+          <button className="icon-button" onClick={() => setZeigeStats(true)} aria-label="Statistik">
+            📊
+          </button>
+        </div>
+      </header>
+
+      <div className="wau-anzeige">
+        <div className="wau-zeile">
+          <div className="wau-leben" aria-label={`${partie.leben} von ${LEBEN} Leckerlis übrig`}>
+            {Array.from({ length: LEBEN }, (_, i) => (
+              <span key={i} className="wau-leckerli-platz">
+                <Leckerli voll={i < partie.leben} />
+                {/* Das gerade verlorene Leckerli fällt noch sichtbar herunter. */}
+                {leckerliWeg?.index === i && (
+                  <span key={leckerliWeg.nr} className="wau-leckerli-weg">
+                    <Leckerli voll />
+                  </span>
+                )}
+              </span>
+            ))}
+          </div>
+          <span
+            className={`wau-wert${zustand === 'laeuft' && partie.leben === 0 ? ' wau-wert-knapp' : ''}`}
+          >
+            {zustand === 'gewonnen'
+              ? `+${punkte(raetsel, partie)} P.`
+              : zustand === 'laeuft'
+                ? `${wert} P.`
+                : '0 P.'}
+          </span>
+        </div>
+
+        <div className="wau-marken" aria-label={`${gesetzt} von ${n} Hunden gesetzt`}>
+          {Array.from({ length: n }, (_, b) => {
+            const neu = effekt?.art === 'richtig' && bereiche[effekt.feld] === b;
+            return (
+              <span
+                key={neu ? `neu-${effekt.nr}` : b}
+                className={`wau-marke${neu ? ' wau-marke-neu' : ''}`}
+                style={{ '--farbe': `var(--wau-${b + 1})` } as CSSProperties}
+              >
+                <HundKopf voll={besetzteBereiche.has(b)} umriss />
+              </span>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="wau-brett">
+        <div
+          className={`wau-gitter${zustand === 'gewonnen' ? ' wau-gitter-gewonnen' : ''}`}
+          style={{ '--n': n } as CSSProperties}
+        >
+          {partie.zellen.map((zelle, feld) => {
+            const r = zeileVon(feld, n);
+            const c = spalteVon(feld, n);
+            const hier = effekt?.feld === feld ? effekt : null;
+            const aufgedecktAls = aufdecken.get(feld);
+            const klassen = ['wau-feld', raender[feld]];
+            if (hier?.art === 'falsch') klassen.push('wau-feld-fehler');
+            if (quelle.has(feld)) klassen.push('wau-feld-quelle');
+
+            let inhalt = null;
+            if (aufgedecktAls !== undefined) {
+              inhalt = (
+                <span
+                  className="wau-hund wau-hund-aufgedeckt"
+                  style={{ '--folge': aufgedecktAls } as CSSProperties}
+                >
+                  <HundKopf voll />
+                </span>
+              );
+            } else if (zelle === HUND) {
+              inhalt = (
+                <span className={`wau-hund${hier?.art === 'richtig' ? ' wau-hund-neu' : ''}`}>
+                  <HundKopf voll />
+                </span>
+              );
+            } else if (zelle === KREUZ) {
+              const neu = hier?.art === 'falsch' || (hinweis && ziele.has(feld));
+              inhalt = (
+                <span
+                  key={neu && hinweis ? `ziel-${hinweis.nr}` : 'kreuz'}
+                  className={`wau-kreuz${
+                    hier?.art === 'falsch' ? ' wau-kreuz-spaet' : neu ? ' wau-kreuz-tipp' : ''
+                  }`}
+                >
+                  ✕
+                </span>
+              );
+            } else if (gesperrt[feld]) {
+              inhalt = <span className="wau-punkt" aria-hidden="true" />;
+            }
+
+            return (
+              <button
+                key={hier ? `${feld}-${hier.nr}` : feld}
+                className={klassen.join(' ')}
+                style={
+                  {
+                    '--farbe': `var(--wau-${bereiche[feld] + 1})`,
+                    '--verzug': `${(r + c) * 60}ms`,
+                  } as CSSProperties
+                }
+                onClick={() => feldTippen(feld)}
+                disabled={!laeuft}
+                aria-label={`Zeile ${r + 1}, Spalte ${c + 1}${
+                  zelle === HUND || aufgedecktAls !== undefined
+                    ? ': Hund'
+                    : zelle === KREUZ
+                      ? ': ausgeschlossen'
+                      : ''
+                }`}
+              >
+                {inhalt}
+                {hier?.art === 'richtig' && <Funken />}
+                {hier?.art === 'falsch' && (
+                  <span className="wau-geist" aria-hidden="true">
+                    <HundKopf voll />
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="wau-fuss">
+        {zustand === 'laeuft' ? (
+          <>
+            {hinweis ? (
+              <div className="wau-tipp" role="status" key={hinweis.nr}>
+                <span className="wau-tipp-symbol" aria-hidden="true">
+                  💡
+                </span>
+                <p>{hinweisText(hinweis.hinweis, n, bereichName)}</p>
+                <button
+                  className="wau-tipp-zu"
+                  onClick={() => setHinweis(null)}
+                  aria-label="Tipp schließen"
+                >
+                  ✕
+                </button>
+              </div>
+            ) : (
+              <p className="hint">
+                {partie.leben === 0
+                  ? 'Kein Leckerli mehr – der nächste Fehler beendet das Rätsel.'
+                  : 'Tippen setzt ein ✕ · Doppeltipp setzt einen Hund'}
+              </p>
+            )}
+            <div className="wau-stufen" role="group" aria-label="Schwierigkeit">
+              {STUFEN.map((s) => (
+                <button
+                  key={s.id}
+                  className={`wau-stufe${s.id === stufe ? ' wau-stufe-an' : ''}`}
+                  onClick={() => s.id !== stufe && wechseln(s.id, null)}
+                  aria-pressed={s.id === stufe}
+                >
+                  {s.name}
+                </button>
+              ))}
+            </div>
+            <div className="wau-leiste">
+              <button
+                className={`button button-ghost${tippFrage ? ' button-an' : ''}`}
+                onClick={() => tippDruecken(tippNehmen)}
+                disabled={!laeuft || partie.leben < 1}
+              >
+                {tippFrage ? 'Für 1 🦴 – sicher?' : '💡 Tipp · 1 🦴'}
+              </button>
+              <button
+                className={`button ${aufgebenFrage ? 'button-warnung' : 'button-ghost'}`}
+                onClick={() => aufgebenDruecken(aufgebenJetzt)}
+                disabled={!laeuft}
+              >
+                {aufgebenFrage ? 'Wirklich aufgeben?' : 'Aufgeben'}
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="wau-leiste">
+            <button className="button" onClick={naechstes}>
+              Nächstes Rätsel
+            </button>
+          </div>
+        )}
+      </div>
+
+      {speicher === 'fehler' && (
+        <div className="save-warning">Spielstand konnte nicht gespeichert werden.</div>
+      )}
+
+      {zustand !== 'laeuft' && blattBereit && !blattZu && (
+        <div className="sheet-backdrop">
+          <div className="sheet wau-ende">
+            <FreudenHund traurig={zustand !== 'gewonnen'} />
+            <h2>{ueberschrift(zustand)}</h2>
+            {zustand === 'gewonnen' ? (
+              <>
+                <p className="wau-punkte-gross">+{punkte(raetsel, partie)} Punkte</p>
+                <p className="muted">{lob(partie)}</p>
+              </>
+            ) : (
+              <p className="muted">
+                {zustand === 'verloren'
+                  ? 'Ein Fehler zu viel. Die Lösung liegt jetzt auf dem Brett – diesmal gibt es keine Punkte.'
+                  : 'Die Lösung liegt jetzt auf dem Brett – diesmal gibt es keine Punkte.'}
+              </p>
+            )}
+            <div className="sheet-actions">
+              <button className="button" onClick={naechstes}>
+                Nächstes Rätsel
+              </button>
+              <button className="button button-ghost" onClick={() => setBlattZu(true)}>
+                Brett ansehen
+              </button>
+              <button className="button button-ghost" onClick={onExit}>
+                Zurück zum Launchpad
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {zeigeHilfe && (
+        <Spielregeln titel="Waudoku" onClose={() => setZeigeHilfe(false)}>
+          <Regeln />
+        </Spielregeln>
+      )}
+
+      {zeigeStats && <StatsSheet stats={stats} onClose={() => setZeigeStats(false)} />}
+    </div>
+  );
+}
+
+function ueberschrift(zustand: Status): string {
+  if (zustand === 'gewonnen') return 'Wuff! Geschafft!';
+  if (zustand === 'verloren') return 'Alle Leckerlis weg';
+  return 'Aufgegeben';
+}
+
+function lob(partie: Partie): string {
+  if (partie.leben === LEBEN) return 'Ohne einen einzigen Fehler. Braver Hund!';
+  const rest =
+    partie.leben === 0
+      ? 'keinem Leckerli'
+      : partie.leben === 1
+        ? 'einem Leckerli'
+        : `${partie.leben} Leckerlis`;
+  return `Mit ${rest} übrig gelöst.`;
+}
+
+/* ------------------------------------------------------------------ *
+ * Bilder                                                              *
+ * ------------------------------------------------------------------ */
+
+/**
+ * Ein Hundekopf. `umriss` ist die Form für die Leiste oben: voll in der Farbe
+ * seines Bereichs, sonst nur als Linie. Auf dem Brett hat er Fellfarben.
+ */
+function HundKopf({ voll, umriss = false }: { voll: boolean; umriss?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 40 40"
+      className={`wau-kopf${umriss ? ' wau-kopf-marke' : ''}${voll ? ' wau-kopf-voll' : ''}`}
+      aria-hidden="true"
+    >
+      <ellipse className="wau-ohr" cx="9" cy="17" rx="5.5" ry="10" transform="rotate(18 9 17)" />
+      <ellipse className="wau-ohr" cx="31" cy="17" rx="5.5" ry="10" transform="rotate(-18 31 17)" />
+      <circle className="wau-fell" cx="20" cy="21" r="13" />
+      <ellipse className="wau-schnauze" cx="20" cy="27" rx="7.5" ry="5.5" />
+      <circle className="wau-auge" cx="15" cy="19" r="1.9" />
+      <circle className="wau-auge" cx="25" cy="19" r="1.9" />
+      <ellipse className="wau-nase" cx="20" cy="24.6" rx="2.8" ry="2" />
+    </svg>
+  );
+}
+
+/** Ein Hundekeks in Knochenform. */
+function Leckerli({ voll }: { voll: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 48 24"
+      className={`wau-leckerli${voll ? '' : ' wau-leckerli-leer'}`}
+      aria-hidden="true"
+    >
+      <circle cx="8" cy="7" r="6" />
+      <circle cx="8" cy="17" r="6" />
+      <circle cx="40" cy="7" r="6" />
+      <circle cx="40" cy="17" r="6" />
+      <rect x="8" y="5.5" width="32" height="13" rx="4" />
+      <circle className="wau-krume" cx="18" cy="11" r="1.2" />
+      <circle className="wau-krume" cx="26" cy="14" r="1.2" />
+      <circle className="wau-krume" cx="32" cy="10" r="1.2" />
+    </svg>
+  );
+}
+
+/** Kleine Herzen und Sterne, die aus einem richtig gesetzten Hund springen. */
+function Funken() {
+  const teile = ['♥', '★', '♥', '✦', '♥', '★', '♥', '✦'];
+  return (
+    <span className="wau-funken" aria-hidden="true">
+      <span className="wau-ring" />
+      {teile.map((zeichen, i) => (
+        <span
+          key={i}
+          className={`wau-funke wau-funke-${i % 4}`}
+          style={{ '--winkel': `${i * 45 + 22}deg` } as CSSProperties}
+        >
+          {zeichen}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Der Hund auf dem Ergebnisblatt. Gewonnen hüpft er, wedelt und schleckt;
+ * verloren lässt er Ohren und Schwanz hängen.
+ */
+function FreudenHund({ traurig }: { traurig: boolean }) {
+  return (
+    <div className={`wau-freude${traurig ? ' wau-freude-traurig' : ''}`} aria-hidden="true">
+      {!traurig && (
+        <div className="wau-herzen">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <span key={i} style={{ '--i': i } as CSSProperties}>
+              ♥
+            </span>
+          ))}
+        </div>
+      )}
+      <svg viewBox="0 0 200 170" className="wau-freude-hund">
+        <ellipse className="wau-schatten" cx="100" cy="160" rx="60" ry="7" />
+        <g className="wau-koerper-gruppe">
+          <path
+            className="wau-schwanz wau-fell-strich"
+            d="M150 105 C 168 98, 172 80, 166 66"
+            fill="none"
+            strokeWidth="11"
+            strokeLinecap="round"
+          />
+          <rect className="wau-fell" x="62" y="128" width="16" height="28" rx="8" />
+          <rect className="wau-fell" x="128" y="128" width="16" height="28" rx="8" />
+          <ellipse className="wau-fell" cx="110" cy="112" rx="46" ry="32" />
+          <ellipse className="wau-schnauze" cx="102" cy="120" rx="22" ry="16" />
+          <rect className="wau-fell" x="80" y="132" width="16" height="25" rx="8" />
+          <rect className="wau-fell" x="112" y="132" width="16" height="25" rx="8" />
+          <path className="wau-halsband" d="M60 98 Q 82 112 104 96" fill="none" strokeWidth="7" strokeLinecap="round" />
+          <circle className="wau-marke-anhaenger" cx="82" cy="108" r="5" />
+
+          <g className="wau-kopf-gruppe">
+            <ellipse className="wau-ohr wau-ohr-links" cx="52" cy="52" rx="13" ry="24" />
+            <ellipse className="wau-ohr wau-ohr-rechts" cx="112" cy="52" rx="13" ry="24" />
+            <circle className="wau-fell" cx="82" cy="62" r="34" />
+            <ellipse className="wau-schnauze" cx="82" cy="78" rx="19" ry="14" />
+            <ellipse className="wau-backe" cx="58" cy="74" rx="6" ry="4" />
+            <ellipse className="wau-backe" cx="106" cy="74" rx="6" ry="4" />
+            {traurig ? (
+              <>
+                <circle className="wau-auge" cx="70" cy="58" r="4" />
+                <circle className="wau-auge" cx="94" cy="58" r="4" />
+                <path className="wau-strich" d="M62 49 L 74 46 M90 46 L 102 49" fill="none" strokeWidth="3" strokeLinecap="round" />
+                <path className="wau-strich" d="M74 90 Q 82 85 90 90" fill="none" strokeWidth="3" strokeLinecap="round" />
+              </>
+            ) : (
+              <>
+                {/* Zugekniffene Augen – so sieht ein Hund aus, der sich freut. */}
+                <path className="wau-strich" d="M63 59 Q 70 51 77 59" fill="none" strokeWidth="4" strokeLinecap="round" />
+                <path className="wau-strich" d="M87 59 Q 94 51 101 59" fill="none" strokeWidth="4" strokeLinecap="round" />
+                <path className="wau-zunge" d="M75 86 Q 75 102 82 102 Q 89 102 89 86 Z" />
+                <path className="wau-strich" d="M70 84 Q 82 92 94 84" fill="none" strokeWidth="3" strokeLinecap="round" />
+              </>
+            )}
+            <ellipse className="wau-nase" cx="82" cy="72" rx="7" ry="5" />
+          </g>
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * Blätter                                                             *
+ * ------------------------------------------------------------------ */
+
+function StatsSheet({ stats, onClose }: { stats: WaudokuStats; onClose: () => void }) {
+  const quote = stats.gespielt ? Math.round((stats.geloest / stats.gespielt) * 100) : 0;
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" onClick={(event) => event.stopPropagation()}>
+        <h2>Statistik</h2>
+        <div className="stat-row">
+          <Stat label="Punkte" value={stats.punkte} />
+          <Stat label="Gelöst" value={`${quote}%`} />
+          <Stat label="Fehlerfrei" value={stats.makellos} />
+          <Stat label="Serie" value={stats.serie} />
+        </div>
+        <p className="hint">
+          {stats.gespielt} gespielt · beste Serie {stats.besteSerie}
+        </p>
+        <div className="sheet-actions">
+          <button className="button" onClick={onClose}>
+            Weiterspielen
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number | string }) {
+  return (
+    <div className="stat">
+      <strong>{value}</strong>
+      <span>{label}</span>
+    </div>
+  );
+}
+
+function Regeln() {
+  return (
+    <>
+      <p>Setze in das Gitter so viele Hunde, wie es Zeilen hat.</p>
+      <ul>
+        <li>In jedem farbigen Bereich sitzt genau ein Hund.</li>
+        <li>In jeder Zeile und jeder Spalte ebenso genau einer.</li>
+        <li>
+          Hunde berühren sich nicht – weder nebeneinander noch über Eck. Rund um einen Hund sind
+          alle acht Nachbarfelder frei.
+        </li>
+        <li>Jedes Rätsel hat genau eine Lösung und geht ohne Raten auf.</li>
+      </ul>
+
+      <h3>Bedienung</h3>
+      <ul>
+        <li>Einmal tippen setzt ein ✕ für „hier sicher nicht“ – nochmal tippen nimmt es weg.</li>
+        <li>Doppelt tippen setzt einen Hund, doppelt tippen auf einen Hund nimmt ihn wieder weg.</li>
+        <li>Punkte zeigen Felder, die durch gesetzte Hunde ohnehin ausscheiden.</li>
+        <li>Die Köpfe oben zeigen, welcher Bereich schon seinen Hund hat.</li>
+      </ul>
+
+      <h3>Leckerlis und Punkte</h3>
+      <ul>
+        <li>
+          Ein gelöstes Rätsel bringt {PUNKTE.leicht} Punkte auf Leicht, {PUNKTE.mittel} auf Mittel
+          und {PUNKTE.schwer} auf Schwer. Für die Bestenliste wird alles zusammengezählt.
+        </li>
+        <li>
+          Du hast drei Leckerlis 🦴. Jedes verlorene kostet ein Viertel der Punkte – auf Leicht
+          also {abzugJeLeben('leicht')}.
+        </li>
+        <li>
+          Ein Hund an falscher Stelle kostet ein Leckerli, das Feld bekommt ein ✕. Ohne Leckerli
+          darfst du weiterspielen, aber der nächste Fehler beendet das Rätsel ohne Punkte.
+        </li>
+        <li>Aufgeben geht jederzeit, bringt aber ebenfalls keine Punkte.</li>
+        <li>Endet ein Rätsel ohne Sieg, tauchen die fehlenden Hunde einer nach dem anderen auf.</li>
+      </ul>
+
+      <h3>Tipps</h3>
+      <ul>
+        <li>
+          Ein Tipp kostet ein Leckerli. Er zeigt den nächsten einfachen Schluss, erklärt ihn und
+          trägt ihn gleich ein – meist ein paar ✕, manchmal einen Hund.
+        </li>
+        <li>Die Felder, aus denen der Schluss folgt, leuchten auf dem Brett.</li>
+        <li>Steht irgendwo ein ✕ auf einem Hundefeld, nimmt der Tipp es zuerst weg.</li>
+      </ul>
+
+      <h3>Für den Anfang</h3>
+      <ul>
+        <li>Ein Bereich mit nur einem Feld: Dort sitzt der Hund.</li>
+        <li>
+          Liegt ein Bereich ganz in einer Zeile, gehört deren Hund ihm – der Rest der Zeile bekommt
+          ein ✕.
+        </li>
+        <li>
+          Würde ein Hund auf einem Feld einen ganzen Bereich zusperren, kann er dort nicht sitzen.
+        </li>
+      </ul>
+
+      <p className="muted">
+        Leicht, Mittel und Schwer merken sich jeweils ihr eigenes Rätsel.
+      </p>
+    </>
+  );
+}
