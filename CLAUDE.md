@@ -91,7 +91,7 @@ pro Profil, keine privaten Inhalte, keine Zugriffsprüfung anhand des Profils.
 Die Spiel-ID ist der Schlüssel in der Datenbank. Einmal veröffentlicht, wird
 sie nicht mehr umbenannt.
 `einstellungen` ist vergeben: Darunter liegen die Einstellungen eines Profils
-(bisher nur das Farbschema), siehe `src/lib/useFarbschema.ts`.
+(Farbschema und Favoriten), siehe `src/lib/useEinstellungen.ts`.
 
 ## Farbschema
 
@@ -106,6 +106,15 @@ Für neue Spiele heißt das: Seitengrund, Flächen und Text nur über `--bg`,
 `--surface`, `--surface-2`, `--border`, `--text` und `--muted`. Braucht ein
 Spiel einen Ton, der vom Seitengrund abhängt, bekommt er eine eigene Variable
 mit einem Wert für jedes Schema – nie einen festen dunklen Hexwert.
+
+## Favoriten
+
+Jede Kachel im Launchpad hat oben rechts einen Stern (☆/★). Markierte Spiele
+stehen oben unter „Favoriten“, hervorgehoben, in der Reihenfolge, in der sie
+markiert wurden; ein zweiter Tipp nimmt sie wieder heraus. Die Liste
+(`favoriten`, Spiel-IDs) liegt je Profil unter `einstellungen` und wie das
+Farbschema zusätzlich im `localStorage`. Eine Änderung, die den Server nicht
+erreicht, merkt sich der Hook als offen und schickt sie beim nächsten Laden nach.
 
 ## Datenbank
 
@@ -122,7 +131,7 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
 
 ## Stand der Dinge
 
-- Fertig: Login, Profile, Launchpad, Spielstände, Wörtchen (deutsches Wordle)
+- Fertig: Login, Profile, Launchpad mit Favoriten, Spielstände, Wörtchen (deutsches Wordle)
   und Wortsalat (Buchstabenrad mit Kreuzworträtsel).
 - Fertig, aber noch wenig gespielt: Clever 4Ever (Würfelspiel, Solo-Variante).
   Regeln, Blattdaten und die getroffenen Annahmen: `docs/clever-4ever.md`.

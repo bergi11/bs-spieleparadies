@@ -1,7 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { App, LAST_USER_KEY } from './App';
-import { zuletztGewaehltesAnwenden } from './lib/useFarbschema';
+import { zuletztGewaehltesAnwenden } from './lib/useEinstellungen';
 import { setMerges, startSync } from './lib/sync';
 import { GAMES } from './games/registry';
 import './styles.css';
