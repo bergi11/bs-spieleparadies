@@ -87,6 +87,22 @@ pro Profil, keine privaten Inhalte, keine Zugriffsprüfung anhand des Profils.
 
 Die Spiel-ID ist der Schlüssel in der Datenbank. Einmal veröffentlicht, wird
 sie nicht mehr umbenannt.
+`einstellungen` ist vergeben: Darunter liegen die Einstellungen eines Profils
+(bisher nur das Farbschema), siehe `src/lib/useFarbschema.ts`.
+
+## Farbschema
+
+Jedes Profil wählt auf dem Launchpad (☀️/🌙) zwischen dunkel und hell. Die Wahl
+liegt in `saves` unter `einstellungen` und zusätzlich im `localStorage`, damit
+die Seite beim Start nicht erst dunkel aufblitzt. Das Schema hängt als
+`data-farbschema` an `<html>`; `styles.css` überschreibt dafür im Block
+`:root[data-farbschema='hell']` nur Variablen. Die Spielfarben selbst (Würfel,
+Klötzchen, Bereiche, Treffer) bleiben in beiden Schemata gleich.
+
+Für neue Spiele heißt das: Seitengrund, Flächen und Text nur über `--bg`,
+`--surface`, `--surface-2`, `--border`, `--text` und `--muted`. Braucht ein
+Spiel einen Ton, der vom Seitengrund abhängt, bekommt er eine eigene Variable
+mit einem Wert für jedes Schema – nie einen festen dunklen Hexwert.
 
 ## Datenbank
 
