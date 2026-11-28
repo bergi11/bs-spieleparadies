@@ -512,7 +512,16 @@ export interface Partie {
    * siehe `partieLaden`.
    */
   ende: Ende | null;
+  /**
+   * Wie nach einem Ende ohne Sieg die Lösung gezeigt wird: alles auf einmal
+   * oder Schritt für Schritt mit Erklärung. `null`, solange der Spieler noch
+   * nicht gewählt hat. Stände von vor dieser Wahl haben das Feld nicht – sie
+   * wurden damals ganz aufgedeckt, siehe `partieLaden`.
+   */
+  loesungsweg: Loesungsweg | null;
 }
+
+export type Loesungsweg = 'alles' | 'schritte';
 
 /** Die volle Punktzahl je Schwierigkeit – so viel bringt ein Rätsel ohne Fehler. */
 export const PUNKTE: Record<Schwierigkeit, number> = { leicht: 100, mittel: 200, schwer: 400 };
@@ -529,6 +538,7 @@ export const neuePartie = (raetsel: Raetsel): Partie => ({
   leben: LEBEN,
   tipps: 0,
   ende: null,
+  loesungsweg: null,
 });
 
 /**
@@ -558,7 +568,12 @@ export function partieLaden(raetsel: Raetsel, roh: unknown): Partie {
   // und ohne Leckerli war also verloren und soll es bleiben.
   else if (!('ende' in p) && leben === 0) ende = 'verloren';
 
-  return { zellen, leben, tipps: zahl(p.tipps, 0, Number.MAX_SAFE_INTEGER), ende };
+  let loesungsweg: Loesungsweg | null = null;
+  if (p.loesungsweg === 'alles' || p.loesungsweg === 'schritte') loesungsweg = p.loesungsweg;
+  // Vor der Wahl wurde jedes verlorene Rätsel sofort ganz aufgedeckt.
+  else if (ende && !('loesungsweg' in p)) loesungsweg = 'alles';
+
+  return { zellen, leben, tipps: zahl(p.tipps, 0, Number.MAX_SAFE_INTEGER), ende, loesungsweg };
 }
 
 export type Status = 'laeuft' | 'gewonnen' | Ende;
@@ -636,11 +651,13 @@ export function aufgeben(raetsel: Raetsel, partie: Partie): Partie {
 }
 
 /**
- * Die Hunde, die nach Aufgeben oder Verlieren aufgedeckt werden: alle, die der
- * Spieler nicht selbst gefunden hat, von oben nach unten.
+ * Die Hunde, die nach Aufgeben oder Verlieren auf einmal aufgedeckt werden:
+ * alle, die noch fehlen, von oben nach unten. Im Lernweg kommen sie einzeln
+ * über `lernSchritt` aufs Brett; wer dort abbricht, wählt "alles" und sieht
+ * den Rest.
  */
 export function aufgedeckt(raetsel: Raetsel, partie: Partie): number[] {
-  if (!partie.ende) return [];
+  if (!partie.ende || partie.loesungsweg !== 'alles') return [];
   return loesungsFelder(raetsel).filter((feld) => partie.zellen[feld] !== HUND);
 }
 
@@ -708,23 +725,58 @@ export function tippKaufen(
   if (status(raetsel, partie) !== 'laeuft' || partie.leben < 1) return null;
 
   const hinweis = naechsterHinweis(raetsel, partie.zellen);
-  const zellen = [...partie.zellen];
+  return {
+    partie: {
+      ...partie,
+      zellen: hinweisAnwenden(partie.zellen, hinweis),
+      leben: partie.leben - 1,
+      tipps: partie.tipps + 1,
+    },
+    hinweis,
+  };
+}
+
+function hinweisAnwenden(zellen: Zelle[], hinweis: Hinweis): Zelle[] {
+  const neu = [...zellen];
   switch (hinweis.art) {
     case 'einzeln':
     case 'verraten':
-      zellen[hinweis.hund] = HUND;
+      neu[hinweis.hund] = HUND;
       break;
     case 'falschesKreuz':
-      zellen[hinweis.feld] = LEER;
+      neu[hinweis.feld] = LEER;
       break;
     default:
-      for (const f of hinweis.weg) zellen[f] = KREUZ;
+      for (const f of hinweis.weg) neu[f] = KREUZ;
   }
+  return neu;
+}
 
-  return {
-    partie: { ...partie, zellen, leben: partie.leben - 1, tipps: partie.tipps + 1 },
-    hinweis,
-  };
+/** Nach einem Ende ohne Sieg: Wie soll die Lösung gezeigt werden? */
+export function loesungswegWaehlen(partie: Partie, weg: Loesungsweg): Partie {
+  return partie.ende ? { ...partie, loesungsweg: weg } : partie;
+}
+
+/** Sitzen im Lernweg schon alle Hunde? */
+export const lernwegFertig = (raetsel: Raetsel, partie: Partie): boolean =>
+  partie.zellen.filter((z) => z === HUND).length === raetsel.n;
+
+/**
+ * Ein Schritt im Lernweg: derselbe Schluss wie bei einem Tipp, nur kostenlos,
+ * denn Punkte gibt es hier ohnehin keine mehr. Er setzt beim Brett an, wie der
+ * Spieler es hinterlassen hat – ein voreiliges ✕ kommt also zuerst zur
+ * Sprache. Das Rätsel bleibt verloren oder aufgegeben, auch wenn am Ende alle
+ * Hunde sitzen.
+ */
+export function lernSchritt(
+  raetsel: Raetsel,
+  partie: Partie,
+): { partie: Partie; hinweis: Hinweis } | null {
+  if (!partie.ende || partie.loesungsweg !== 'schritte' || lernwegFertig(raetsel, partie)) {
+    return null;
+  }
+  const hinweis = naechsterHinweis(raetsel, partie.zellen);
+  return { partie: { ...partie, zellen: hinweisAnwenden(partie.zellen, hinweis) }, hinweis };
 }
 
 /** Die Felder, die ein Tipp verändert – zum Hervorheben auf dem Brett. */

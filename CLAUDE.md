@@ -133,7 +133,9 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     jeder Fehler und jeder Tipp kostet eins und ein Viertel der Punkte
     (100/200/400 je Schwierigkeit, aufsummiert für die Bestenliste). Erst ein
     Fehler ohne Leckerli beendet das Rätsel – dann, wie beim Aufgeben, ohne
-    Punkte und mit Hund-für-Hund aufgedeckter Lösung. Ein Tipp zeigt den
+    Punkte. Danach wählt man: Lösung auf einmal aufdecken oder Schritt für
+    Schritt mit erklärten Schlüssen (`loesungsweg`, `lernSchritt`) – zum
+    Dazulernen. Ein Tipp zeigt den
     nächsten einfachsten Schluss des Solvers mit Erklärung (`naechsterHinweis`,
     `hinweisText`). Alte Partien ohne `ende`-Feld mit null Leckerlis gelten als
     verloren – so war die Regel, als sie gespeichert wurden. Leicht, Mittel

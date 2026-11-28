@@ -15,6 +15,9 @@ import {
   hinweisZiele,
   hundTippen,
   kreuzTippen,
+  lernSchritt,
+  lernwegFertig,
+  loesungswegWaehlen,
   moeglichePunkte,
   neuePartie,
   partieLaden,
@@ -25,6 +28,7 @@ import {
   zeileVon,
   type Daten,
   type Hinweis,
+  type Loesungsweg,
   type Partie,
   type Raetsel,
   type Schwierigkeit,
@@ -358,6 +362,29 @@ export function Waudoku({ user, onExit }: GameProps) {
     uebernehmen(aufgeben(raetsel, partie));
   };
 
+  const lernWeiter = (von: Partie = partie) => {
+    const schritt = lernSchritt(raetsel, von);
+    if (!schritt) {
+      if (von !== partie) uebernehmen(von);
+      return;
+    }
+    effektNr.current++;
+    setHinweis({ hinweis: schritt.hinweis, nr: effektNr.current });
+    const h = schritt.hinweis;
+    if (h.art === 'einzeln' || h.art === 'verraten') zeigen(h.hund, 'richtig');
+    uebernehmen(schritt.partie);
+  };
+
+  const wegWaehlen = (weg: Loesungsweg) => {
+    setBlattZu(true);
+    setHinweis(null);
+    const neu = loesungswegWaehlen(partie, weg);
+    // Im Lernweg kommt der erste Schluss gleich mit, statt erst auf "Weiter"
+    // zu warten.
+    if (weg === 'schritte') lernWeiter(neu);
+    else uebernehmen(neu);
+  };
+
   const wechseln = (ziel: Schwierigkeit, raetselId: number | null) => {
     letzterTipp.current = null;
     setVorgemerkt(null);
@@ -492,13 +519,17 @@ export function Waudoku({ user, onExit }: GameProps) {
                     hier?.art === 'falsch' ? ' wau-kreuz-spaet' : neu ? ' wau-kreuz-tipp' : ''
                   }`}
                 >
-                  ✕
+                  <Kreuz />
                 </span>
               );
             } else if (gesperrt[feld]) {
               // Gesperrt durch einen Hund: ein ✕, das das Spiel selbst zieht.
               // Es ist blasser, damit man es von den eigenen unterscheidet.
-              inhalt = <span className="wau-kreuz wau-kreuz-auto">✕</span>;
+              inhalt = (
+                <span className="wau-kreuz wau-kreuz-auto">
+                  <Kreuz />
+                </span>
+              );
             }
 
             return (
@@ -509,6 +540,9 @@ export function Waudoku({ user, onExit }: GameProps) {
                   {
                     '--farbe': `var(--wau-${bereiche[feld] + 1})`,
                     '--verzug': `${(r + c) * 60}ms`,
+                    // Jeder Hund döst in seinem eigenen Takt – sonst zuckten
+                    // alle im selben Moment.
+                    '--ruhe': `${((feld * 37) % 70) / 10}s`,
                   } as CSSProperties
                 }
                 onClick={() => feldTippen(feld)}
@@ -549,19 +583,11 @@ export function Waudoku({ user, onExit }: GameProps) {
                 </button>
               </div>
             ) : hinweis ? (
-              <div className="wau-tipp" role="status" key={hinweis.nr}>
-                <span className="wau-tipp-symbol" aria-hidden="true">
-                  💡
-                </span>
-                <p>{hinweisText(hinweis.hinweis, n, bereichName)}</p>
-                <button
-                  className="wau-tipp-zu"
-                  onClick={() => setHinweis(null)}
-                  aria-label="Tipp schließen"
-                >
-                  ✕
-                </button>
-              </div>
+              <TippBox
+                key={hinweis.nr}
+                text={hinweisText(hinweis.hinweis, n, bereichName)}
+                onZu={() => setHinweis(null)}
+              />
             ) : (
               <p className="hint">
                 {partie.leben === 0
@@ -598,12 +624,53 @@ export function Waudoku({ user, onExit }: GameProps) {
               </button>
             </div>
           </>
-        ) : (
-          <div className="wau-leiste">
-            <button className="button" onClick={naechstes}>
+        ) : zustand !== 'gewonnen' && partie.loesungsweg === null ? (
+          <>
+            <p className="hint">Wie möchtest du die Lösung sehen?</p>
+            <div className="wau-leiste">
+              <button className="button" onClick={() => wegWaehlen('schritte')}>
+                🎓 Schritt für Schritt
+              </button>
+              <button className="button button-ghost" onClick={() => wegWaehlen('alles')}>
+                Alles aufdecken
+              </button>
+            </div>
+            <button className="button button-ghost" onClick={naechstes}>
               Nächstes Rätsel
             </button>
-          </div>
+          </>
+        ) : zustand !== 'gewonnen' &&
+          partie.loesungsweg === 'schritte' &&
+          !lernwegFertig(raetsel, partie) ? (
+          <>
+            <TippBox
+              key={hinweis?.nr ?? 'start'}
+              text={
+                hinweis
+                  ? hinweisText(hinweis.hinweis, n, bereichName)
+                  : 'Tippe auf „Weiter“ für den nächsten Schluss.'
+              }
+            />
+            <div className="wau-leiste wau-lernleiste">
+              <button className="button button-ghost" onClick={() => wegWaehlen('alles')}>
+                Rest aufdecken
+              </button>
+              <button className="button wau-weiter" onClick={() => lernWeiter()}>
+                Weiter ›
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            {zustand !== 'gewonnen' && partie.loesungsweg === 'schritte' && (
+              <p className="hint">Alle Hunde sitzen – so führt der Weg zur Lösung.</p>
+            )}
+            <div className="wau-leiste">
+              <button className="button" onClick={naechstes}>
+                Nächstes Rätsel
+              </button>
+            </div>
+          </>
         )}
       </div>
 
@@ -611,7 +678,9 @@ export function Waudoku({ user, onExit }: GameProps) {
         <div className="save-warning">Spielstand konnte nicht gespeichert werden.</div>
       )}
 
-      {zustand !== 'laeuft' && blattBereit && !blattZu && (
+      {(zustand === 'gewonnen' || (zustand !== 'laeuft' && partie.loesungsweg === null)) &&
+        blattBereit &&
+        !blattZu && (
         <div className="sheet-backdrop">
           <div className="sheet wau-ende">
             <FreudenHund traurig={zustand !== 'gewonnen'} />
@@ -623,13 +692,26 @@ export function Waudoku({ user, onExit }: GameProps) {
               </>
             ) : (
               <p className="muted">
-                {zustand === 'verloren'
-                  ? 'Ein Fehler zu viel. Die Lösung liegt jetzt auf dem Brett – diesmal gibt es keine Punkte.'
-                  : 'Die Lösung liegt jetzt auf dem Brett – diesmal gibt es keine Punkte.'}
+                {zustand === 'verloren' ? 'Ein Fehler zu viel – diesmal' : 'Diesmal'} gibt es
+                keine Punkte. Willst du sehen, wie es gegangen wäre? Schritt für Schritt erklärt
+                jeder Schluss, warum er gilt.
               </p>
             )}
             <div className="sheet-actions">
-              <button className="button" onClick={naechstes}>
+              {zustand !== 'gewonnen' && (
+                <>
+                  <button className="button" onClick={() => wegWaehlen('schritte')}>
+                    🎓 Schritt für Schritt erklären
+                  </button>
+                  <button className="button button-ghost" onClick={() => wegWaehlen('alles')}>
+                    Alles aufdecken
+                  </button>
+                </>
+              )}
+              <button
+                className={`button${zustand === 'gewonnen' ? '' : ' button-ghost'}`}
+                onClick={naechstes}
+              >
                 Nächstes Rätsel
               </button>
               <button className="button button-ghost" onClick={() => setBlattZu(true)}>
@@ -694,6 +776,32 @@ function HundKopf({ voll, umriss = false }: { voll: boolean; umriss?: boolean })
       <circle className="wau-auge" cx="25" cy="19" r="1.9" />
       <ellipse className="wau-nase" cx="20" cy="24.6" rx="2.8" ry="2" />
     </svg>
+  );
+}
+
+/** Ein ✕, das das Feld fast ganz ausfüllt – als Schriftzeichen bliebe es zu klein. */
+function Kreuz() {
+  return (
+    <svg viewBox="0 0 10 10" className="wau-kreuz-bild" aria-hidden="true">
+      <path d="M1.4 1.4 L8.6 8.6 M8.6 1.4 L1.4 8.6" />
+    </svg>
+  );
+}
+
+/** Ein erklärter Schluss – als gekaufter Tipp oder im Lernweg. */
+function TippBox({ text, onZu }: { text: string; onZu?: () => void }) {
+  return (
+    <div className="wau-tipp" role="status">
+      <span className="wau-tipp-symbol" aria-hidden="true">
+        💡
+      </span>
+      <p>{text}</p>
+      {onZu && (
+        <button className="wau-tipp-zu" onClick={onZu} aria-label="Tipp schließen">
+          ✕
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -884,7 +992,11 @@ function Regeln() {
           darfst du weiterspielen, aber der nächste Fehler beendet das Rätsel ohne Punkte.
         </li>
         <li>Aufgeben geht jederzeit, bringt aber ebenfalls keine Punkte.</li>
-        <li>Endet ein Rätsel ohne Sieg, tauchen die fehlenden Hunde einer nach dem anderen auf.</li>
+        <li>
+          Endet ein Rätsel ohne Sieg, wählst du: alle fehlenden Hunde auf einmal aufdecken, oder
+          Schritt für Schritt zur Lösung – jeder Schluss mit Erklärung, wie bei einem Tipp, nur
+          kostenlos.
+        </li>
       </ul>
 
       <h3>Tipps</h3>

@@ -15,6 +15,9 @@ import {
   PUNKTE,
   aufgeben,
   aufgedeckt,
+  lernSchritt,
+  lernwegFertig,
+  loesungswegWaehlen,
   bereicheZusammenhaengend,
   blockiert,
   hinweisText,
@@ -232,7 +235,12 @@ pruefe('Ohne Leckerli geht es noch weiter', status(probe, partie), 'laeuft');
 partie = hundTippen(probe, partie, falsch[LEBEN]).partie;
 pruefe('Der Fehler danach beendet das Rätsel', status(probe, partie), 'verloren');
 pruefe('Verloren bringt keine Punkte', punkte(probe, partie), 0);
-pruefe('Verloren deckt alle Hunde auf', aufgedeckt(probe, partie), richtig);
+pruefe('Vor der Wahl wird nichts aufgedeckt', aufgedeckt(probe, partie), []);
+pruefe(
+  'Verloren und alles gewählt deckt alle Hunde auf',
+  aufgedeckt(probe, loesungswegWaehlen(partie, 'alles')),
+  richtig,
+);
 
 // ------------------------------------------------------- Punkte
 
@@ -255,7 +263,35 @@ partie = hundTippen(probe, neuePartie(probe), richtig[0]).partie;
 partie = aufgeben(probe, partie);
 pruefe('Aufgeben beendet das Rätsel', status(probe, partie), 'aufgegeben');
 pruefe('Aufgeben bringt keine Punkte', punkte(probe, partie), 0);
-pruefe('Aufgedeckt werden nur die fehlenden Hunde', aufgedeckt(probe, partie), richtig.slice(1));
+pruefe(
+  'Aufgedeckt werden nur die fehlenden Hunde',
+  aufgedeckt(probe, loesungswegWaehlen(partie, 'alles')),
+  richtig.slice(1),
+);
+
+// Der Lernweg: Schritt für Schritt bis alle Hunde sitzen, ohne Kosten und
+// ohne dass aus dem Aufgeben noch ein Sieg wird.
+{
+  pruefe('Ohne Wahl gibt es keinen Lernschritt', lernSchritt(probe, partie), null);
+  let lern = loesungswegWaehlen(partie, 'schritte');
+  let schritte = 0;
+  for (let s = lernSchritt(probe, lern); s; s = lernSchritt(probe, lern)) {
+    lern = s.partie;
+    if (++schritte > 200) break;
+  }
+  pruefe('Der Lernweg führt bis zur Lösung', lernwegFertig(probe, lern), true);
+  pruefe(
+    'Am Ende des Lernwegs sitzen genau die Lösungshunde',
+    lern.zellen.flatMap((z, f) => (z === HUND ? [f] : [])),
+    richtig,
+  );
+  pruefe('Der Lernweg kostet keine Leckerlis', lern.leben, partie.leben);
+  pruefe('Nach dem Lernweg bleibt es aufgegeben', [status(probe, lern), punkte(probe, lern)], [
+    'aufgegeben',
+    0,
+  ]);
+  pruefe('Im Lernweg wird nichts auf einmal aufgedeckt', aufgedeckt(probe, lern), []);
+}
 
 // ------------------------------------------------------- Tipps
 
@@ -370,6 +406,16 @@ pruefe(
   'Ein neuer Stand ohne Leckerli läuft weiter',
   status(probe, partieLaden(probe, { ...alt, ende: null })),
   'laeuft',
+);
+pruefe(
+  'Ein alter verlorener Stand bleibt ganz aufgedeckt',
+  partieLaden(probe, alt).loesungsweg,
+  'alles',
+);
+pruefe(
+  'Ein neuer verlorener Stand wartet auf die Wahl',
+  partieLaden(probe, { ...alt, ende: 'verloren', loesungsweg: null }).loesungsweg,
+  null,
 );
 
 // ------------------------------------------------------------------ Fazit
