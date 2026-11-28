@@ -126,7 +126,13 @@ function merken(stats: ChessStats, raetsel: Raetsel, partie: Partie): ChessStats
 }
 
 /** Eine Meldung unter dem Brett: Erklärung zu einem Zug, Tipp oder Lernschritt. */
-type Meldung = { erklaerung: Erklaerung; art: 'gut' | 'falsch' | 'tipp'; nr: number };
+type Meldung = {
+  erklaerung: Erklaerung;
+  art: 'gut' | 'falsch' | 'tipp';
+  nr: number;
+  /** Der angetippte Verweis im Text; solange gesetzt, zeigt das Brett nur ihn. */
+  verweis: number | null;
+};
 
 /** Ein gewählter, aber noch nicht bestätigter Zug. */
 type Vormerkung = { zug: Zug; text: string };
@@ -247,7 +253,7 @@ export function Chess({ user, onExit }: GameProps) {
 
   const melden = (erklaerung: Erklaerung | null, art: Meldung['art']) => {
     nr.current++;
-    setMeldung(erklaerung ? { erklaerung, art, nr: nr.current } : null);
+    setMeldung(erklaerung ? { erklaerung, art, nr: nr.current, verweis: null } : null);
   };
 
   const uebernehmen = useCallback(
@@ -443,11 +449,20 @@ export function Chess({ user, onExit }: GameProps) {
   /* ------------------------------------------------------------ Anzeige */
 
   // Der Pfeil der Antwort kommt erst, wenn die Antwort auch auf dem Brett steht.
-  const pfeile =
-    meldung && !vorgemerkt && !umwandeln
-      ? meldung.erklaerung.pfeile.filter((pfeil) => !antwortKommt || pfeil.art !== 'gegner')
-      : [];
-  const leuchten = new Set(meldung && !vorgemerkt ? meldung.erklaerung.felder : []);
+  const verweis =
+    meldung && meldung.verweis !== null ? meldung.erklaerung.teile[meldung.verweis]?.zeigt : undefined;
+  const sichtbarAnzeige = meldung && !vorgemerkt && !umwandeln;
+  const pfeile = !sichtbarAnzeige
+    ? []
+    : verweis
+      ? verweis.pfeile
+      : meldung.erklaerung.pfeile.filter((pfeil) => !antwortKommt || pfeil.art !== 'gegner');
+  const leuchten = new Set(sichtbarAnzeige && !verweis ? meldung.erklaerung.felder : []);
+  const gezeigteFelder = new Set(sichtbarAnzeige && verweis ? verweis.felder : []);
+
+  /** Ein zweiter Tipp auf denselben Verweis kehrt zur ganzen Erklärung zurück. */
+  const verweisWaehlen = (index: number) =>
+    setMeldung((m) => (m ? { ...m, verweis: m.verweis === index ? null : index } : m));
 
   /** Wo ein Feld auf dem Bildschirm sitzt, in Feldern von links oben. */
   const ort = (feld: number) =>
@@ -470,6 +485,7 @@ export function Chess({ user, onExit }: GameProps) {
       if (feld === schachFeld) klassen.push('schach-im-schach');
       if (feld === tippFeld) klassen.push('schach-tipp');
       if (leuchten.has(feld)) klassen.push('schach-leuchten');
+      if (gezeigteFelder.has(feld)) klassen.push('schach-gezeigt');
       const ziel = ziele.get(feld);
       const gezogen = ziehen_?.bewegt && ziehen_.feld === feld;
       // Die Figur, die gerade angekommen ist, gleitet von ihrem alten Feld her.
@@ -609,7 +625,7 @@ export function Chess({ user, onExit }: GameProps) {
                 const kuerzen = 0.3 / laenge;
                 return (
                   <line
-                    key={`${i}-${p.von}-${p.nach}`}
+                    key={`${meldung?.nr}-${meldung?.verweis}-${i}-${p.von}-${p.nach}`}
                     className={`schach-pfeil schach-pfeil-${p.art}`}
                     x1={a.x + 0.5}
                     y1={a.y + 0.5}
@@ -664,7 +680,12 @@ export function Chess({ user, onExit }: GameProps) {
                   </button>
                 </div>
               ) : meldung && !antwortKommt ? (
-                <MeldungBox key={meldung.nr} meldung={meldung} onZu={() => setMeldung(null)} />
+                <MeldungBox
+                  key={meldung.nr}
+                  meldung={meldung}
+                  onVerweis={verweisWaehlen}
+                  onZu={() => setMeldung(null)}
+                />
               ) : (
                 <p className="hint">
                   {antwortKommt
@@ -709,7 +730,7 @@ export function Chess({ user, onExit }: GameProps) {
           <>
             <div className="schach-meldungsplatz">
               {meldung && !antwortKommt ? (
-                <MeldungBox key={meldung.nr} meldung={meldung} />
+                <MeldungBox key={meldung.nr} meldung={meldung} onVerweis={verweisWaehlen} />
               ) : (
                 <p className="hint">{antwortKommt ? 'Die Antwort kommt …' : 'Tippe auf „Weiter“ für den nächsten Zug.'}</p>
               )}
@@ -722,7 +743,7 @@ export function Chess({ user, onExit }: GameProps) {
           </>
         ) : (
           <>
-            {meldung && <MeldungBox key={meldung.nr} meldung={meldung} />}
+            {meldung && <MeldungBox key={meldung.nr} meldung={meldung} onVerweis={verweisWaehlen} />}
             <div className="wau-leiste">
               <button className="button" onClick={naechstes}>
                 Nächstes Rätsel
@@ -792,14 +813,39 @@ function figurWort(figur: number): string {
   return `${farbe}${art === 5 ? 'e' : 'er'} ${WOERTER[art]}`;
 }
 
-function MeldungBox({ meldung, onZu }: { meldung: Meldung; onZu?: () => void }) {
+function MeldungBox({
+  meldung,
+  onVerweis,
+  onZu,
+}: {
+  meldung: Meldung;
+  onVerweis: (index: number) => void;
+  onZu?: () => void;
+}) {
   const symbol = meldung.art === 'falsch' ? '✗' : meldung.art === 'gut' ? '✓' : '💡';
   return (
     <div className={`tipp-box schach-meldung schach-meldung-${meldung.art}`} role="status">
       <span className="tipp-box-symbol" aria-hidden="true">
         {symbol}
       </span>
-      <p>{meldung.erklaerung.text}</p>
+      <p aria-label={meldung.erklaerung.text}>
+        {meldung.erklaerung.teile.map((teil, i) =>
+          teil.zeigt ? (
+            <button
+              key={i}
+              className={`schach-verweis schach-verweis-${teil.zeigt.pfeile[0]?.art ?? 'feld'}${
+                meldung.verweis === i ? ' schach-verweis-an' : ''
+              }`}
+              onClick={() => onVerweis(i)}
+              aria-pressed={meldung.verweis === i}
+            >
+              {teil.text}
+            </button>
+          ) : (
+            <span key={i}>{teil.text}</span>
+          ),
+        )}
+      </p>
       {onZu && (
         <button className="tipp-box-zu" onClick={onZu} aria-label="Meldung schließen">
           ✕

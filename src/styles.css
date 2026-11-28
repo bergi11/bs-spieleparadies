@@ -80,6 +80,8 @@
   --schach-pfeil-gut: #2fbf80;
   --schach-pfeil-schlecht: #ff4d6d;
   --schach-pfeil-gegner: #ff9f1c;
+  /* Felder, auf die ein Verweis im Erklärungstext zeigt. */
+  --schach-verweis: #4dabf7;
   /* Was die Bildschirmtastatur verdeckt – gesetzt von `useTastatur`. */
   --tastatur: 0px;
 
@@ -4977,6 +4979,16 @@ h3 {
   box-shadow: inset 0 0 0 3px var(--schach-pfeil-schlecht);
 }
 
+.schach-gezeigt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  box-shadow: inset 0 0 0 3px var(--schach-verweis);
+  animation: schach-pfeil 0.25s ease-out;
+  pointer-events: none;
+}
+
 .schach-im-schach {
   background-image: radial-gradient(circle, var(--schach-schach) 0%, rgb(255 59 92 / 0.55) 40%, transparent 72%);
 }
@@ -5220,6 +5232,39 @@ path.schach-pfeil-gegner {
 .schach-meldung-gut .tipp-box-symbol {
   color: var(--correct);
   font-weight: 800;
+}
+
+/* Züge und Felder im Erklärungstext. Sie stehen mitten im Satz und können
+   nicht 44 px hoch sein; das Polster vergrößert wenigstens die Trefferfläche,
+   ohne die Zeilen auseinanderzuschieben. */
+.schach-verweis {
+  display: inline;
+  margin: -0.3rem -0.1rem;
+  padding: 0.3rem 0.1rem;
+  font: inherit;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: underline 2px;
+  text-decoration-color: var(--schach-verweis);
+  text-underline-offset: 3px;
+  border-radius: 4px;
+}
+
+.schach-verweis-gut {
+  text-decoration-color: var(--schach-pfeil-gut);
+}
+
+.schach-verweis-schlecht {
+  text-decoration-color: var(--schach-pfeil-schlecht);
+}
+
+.schach-verweis-gegner {
+  text-decoration-color: var(--schach-pfeil-gegner);
+}
+
+.schach-verweis-an {
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border);
 }
 
 .schach-umwandlung {

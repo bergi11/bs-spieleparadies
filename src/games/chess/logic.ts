@@ -504,17 +504,82 @@ export interface Pfeil {
   art: 'gut' | 'schlecht' | 'gegner';
 }
 
-export interface Erklaerung {
-  text: string;
+/** Was das Brett zu einer Erklärung oder einem Verweis darin zeigt. */
+export interface Anzeige {
   pfeile: Pfeil[];
   felder: number[];
+}
+
+/** Ein Stück Erklärungstext; mit `zeigt` ist es ein Verweis, den man antippen kann. */
+export interface Teil {
+  text: string;
+  zeigt?: Anzeige;
+}
+
+export interface Erklaerung extends Anzeige {
+  /** Der Text ohne Verweise – für Prüfskript und Bildschirmleser. */
+  text: string;
+  teile: Teil[];
+}
+
+/*
+ * Verweise stehen beim Zusammensetzen als `⟦Text|Code⟧` im Satz. So bleiben
+ * die Sätze lesbar gebaut, und erst `erklaerung` zerlegt sie in Teile. Die
+ * Klammern kommen in keinem Zug und keinem Feldnamen vor.
+ */
+const VERWEIS = /⟦([^|⟧]*)\|([^⟧]*)⟧/g;
+
+function verweis(text: string, pfeile: Pfeil[], felder: number[] = []): string {
+  const code = `${pfeile.map((p) => `${p.von}-${p.nach}-${p.art}`).join(',')};${felder.join(',')}`;
+  return `⟦${text}|${code}⟧`;
+}
+
+const zugVerweis = (text: string, z: Zug, art: Pfeil['art']): string =>
+  verweis(text, [{ von: z.von, nach: z.nach, art }]);
+
+/** Ein Feld; mit `decker` zeigt der Verweis, welche Figur es deckt. */
+const feldVerweis = (feld: number, decker?: number): string =>
+  verweis(feldName(feld), decker === undefined ? [] : [{ von: decker, nach: feld, art: 'gut' }], [feld]);
+
+function anzeigeAus(code: string): Anzeige {
+  const [pfeile = '', felder = ''] = code.split(';');
+  return {
+    pfeile: pfeile
+      ? pfeile.split(',').map((p) => {
+          const [von, nach, art] = p.split('-');
+          return { von: Number(von), nach: Number(nach), art: art as Pfeil['art'] };
+        })
+      : [],
+    felder: felder ? felder.split(',').map(Number) : [],
+  };
+}
+
+export const klartext = (roh: string): string => roh.replace(VERWEIS, '$1');
+
+export function zerlegen(roh: string): Teil[] {
+  const teile: Teil[] = [];
+  let bis = 0;
+  for (const treffer of roh.matchAll(VERWEIS)) {
+    if (treffer.index > bis) teile.push({ text: roh.slice(bis, treffer.index) });
+    teile.push({ text: treffer[1], zeigt: anzeigeAus(treffer[2]) });
+    bis = treffer.index + treffer[0].length;
+  }
+  if (bis < roh.length) teile.push({ text: roh.slice(bis) });
+  return teile;
+}
+
+function erklaerung(roh: string, pfeile: Pfeil[], felder: number[] = []): Erklaerung {
+  return { text: klartext(roh), teile: zerlegen(roh), pfeile, felder };
 }
 
 /**
  * Warum der König matt ist: wer Schach gibt, warum er nicht fliehen kann und
  * warum niemand schlagen oder dazwischenziehen kann.
  */
-export function mattErklaerung(st: Stellung): string {
+export const mattErklaerung = (st: Stellung): string => klartext(mattGruende(st));
+
+/** Wie `mattErklaerung`, aber mit Verweisen auf Schachgeber, Decker und Felder. */
+function mattGruende(st: Stellung): string {
   const verteidiger = st.amZug;
   const angreiferFarbe = (-verteidiger) as Farbe;
   const k = koenigFeld(st.brett, verteidiger);
@@ -522,12 +587,15 @@ export function mattErklaerung(st: Stellung): string {
   const saetze: string[] = [];
   const figurAuf = (feld: number, fall: Fall = 'nom') => `${figurName(st.brett[feld], fall)} auf ${feldName(feld)}`;
 
+  const schach = (feld: number, text: string) =>
+    verweis(text, [{ von: feld, nach: k, art: 'gut' }], [k]);
+
   if (schachgeber.length > 1) {
     saetze.push(
-      `Doppelschach durch ${aufzaehlen(schachgeber.map((f) => figurAuf(f, 'akk')))} – dagegen hilft nur ein Königszug.`,
+      `Doppelschach durch ${aufzaehlen(schachgeber.map((f) => schach(f, figurAuf(f, 'akk'))))} – dagegen hilft nur ein Königszug.`,
     );
   } else {
-    saetze.push(`${gross(figurAuf(schachgeber[0]))} gibt Schach.`);
+    saetze.push(`${schach(schachgeber[0], gross(figurAuf(schachgeber[0])))} gibt Schach.`);
   }
 
   // Ohne den König auf dem Brett, damit ein Turm auch durch das Feld
@@ -557,7 +625,7 @@ export function mattErklaerung(st: Stellung): string {
 
   const gruppen = [...gedeckt].map(([wer, felder]) => ({
     wer,
-    namen: aufzaehlen(felder.sort((a, b) => a - b).map(feldName)),
+    namen: aufzaehlen(felder.sort((a, b) => a - b).map((f) => feldVerweis(f, wer))),
   }));
   if (gruppen.length > 2) {
     // Bei vielen Deckern läse sich Satz für Satz wie eine Inventur.
@@ -576,7 +644,7 @@ export function mattErklaerung(st: Stellung): string {
   }
   if (verstellt.length) {
     saetze.push(
-      `${aufzaehlen(verstellt.sort((a, b) => a - b).map(feldName))} ${verstellt.length === 1 ? 'ist von einer eigenen Figur' : 'sind von eigenen Figuren'} zugestellt.`,
+      `${aufzaehlen(verstellt.sort((a, b) => a - b).map((f) => feldVerweis(f)))} ${verstellt.length === 1 ? 'ist von einer eigenen Figur' : 'sind von eigenen Figuren'} zugestellt.`,
     );
   }
 
@@ -584,13 +652,17 @@ export function mattErklaerung(st: Stellung): string {
     const geber = st.brett[einzigerGeber];
     if (geberGedeckt !== null) {
       saetze.push(
-        `Schlagen darf der König ${figurName(geber, 'akk')} nicht – ${figurAuf(geberGedeckt)} deckt.`,
+        `Schlagen darf der König ${figurName(geber, 'akk')} nicht – ${verweis(
+          figurAuf(geberGedeckt),
+          [{ von: geberGedeckt, nach: einzigerGeber, art: 'gut' }],
+          [einzigerGeber],
+        )} deckt.`,
       );
     } else {
       const schlaeger = angreifer(st.brett, einzigerGeber, verteidiger).filter((f) => f !== k);
       if (schlaeger.length) {
         saetze.push(
-          `${gross(figurAuf(schlaeger[0]))} könnte ${figurName(geber, 'akk')} schlagen, ist aber gefesselt.`,
+          `${verweis(gross(figurAuf(schlaeger[0])), [], [schlaeger[0]])} könnte ${figurName(geber, 'akk')} schlagen, ist aber gefesselt.`,
         );
       } else if (!NACHBARN[k].includes(einzigerGeber)) {
         saetze.push(`${gross(figurName(geber, 'akk'))} kann niemand schlagen.`);
@@ -622,17 +694,17 @@ function antwortRang(st: Stellung, z: Zug, gezogenNach: number): number {
  * bis zum Matt noch hat, diesen eingeschlossen.
  */
 export function fehlerErklaerung(st: Stellung, z: Zug, rest: number): Erklaerung {
-  const zugText = san(st, z);
+  const zugText = zugVerweis(san(st, z), z, 'schlecht');
   const nach = ziehen(st, z);
   const gegner = farbName(nach.amZug);
   const falsch: Pfeil = { von: z.von, nach: z.nach, art: 'schlecht' };
 
   if (istPatt(nach)) {
-    return {
-      text: `${zugText} wäre Patt: ${gegner} hat keinen Zug mehr, steht aber nicht im Schach – damit endet die Partie remis.`,
-      pfeile: [falsch],
-      felder: [koenigFeld(nach.brett, nach.amZug)],
-    };
+    return erklaerung(
+      `${zugText} wäre Patt: ${gegner} hat keinen Zug mehr, steht aber nicht im Schach – damit endet die Partie remis.`,
+      [falsch],
+      [koenigFeld(nach.brett, nach.amZug)],
+    );
   }
 
   const antworten = zuege(nach).sort(
@@ -641,29 +713,29 @@ export function fehlerErklaerung(st: Stellung, z: Zug, rest: number): Erklaerung
 
   if (rest === 1) {
     if (!imSchach(nach)) {
-      return {
-        text: `${zugText} gibt kein Schach – also auch kein Matt. Gesucht ist ein Zug, der Schach bietet und dem König jeden Ausweg nimmt.`,
-        pfeile: [falsch],
-        felder: [koenigFeld(nach.brett, nach.amZug)],
-      };
+      return erklaerung(
+        `${zugText} gibt kein Schach – also auch kein Matt. Gesucht ist ein Zug, der Schach bietet und dem König jeden Ausweg nimmt.`,
+        [falsch],
+        [koenigFeld(nach.brett, nach.amZug)],
+      );
     }
     const a = antworten[0];
-    const antwort = san(nach, a);
+    const antwort = zugVerweis(san(nach, a), a, 'gegner');
     let warum: string;
-    if (Math.abs(a.figur) === KOENIG && !a.geschlagen) warum = `der König entkommt nach ${feldName(a.nach)}`;
+    if (Math.abs(a.figur) === KOENIG && !a.geschlagen)
+      warum = `der König entkommt nach ${zugVerweis(feldName(a.nach), a, 'gegner')}`;
     else if (a.geschlagen && a.nach === z.nach)
       warum = `${gegner} schlägt ${figurName(nach.brett[z.nach], 'akk')} mit ${antwort}`;
     else if (a.geschlagen) warum = `${gegner} schlägt mit ${antwort}`;
     else warum = `${gegner} zieht ${antwort} dazwischen`;
-    return {
-      text: `${zugText} ist Schach, aber kein Matt: ${warum}.`,
-      pfeile: [falsch, { von: a.von, nach: a.nach, art: 'gegner' }],
-      felder: [],
-    };
+    return erklaerung(`${zugText} ist Schach, aber kein Matt: ${warum}.`, [
+      falsch,
+      { von: a.von, nach: a.nach, art: 'gegner' },
+    ]);
   }
 
   const widerlegung = antworten.find((a) => !mattIn(ziehen(nach, a), rest - 1)) ?? antworten[0];
-  const antwort = san(nach, widerlegung);
+  const antwort = zugVerweis(san(nach, widerlegung), widerlegung, 'gegner');
   const danach = `Danach gibt es kein Matt ${inZuegen(rest - 1)} mehr.`;
   let text: string;
   if (widerlegung.geschlagen && widerlegung.nach === z.nach) {
@@ -677,11 +749,7 @@ export function fehlerErklaerung(st: Stellung, z: Zug, rest: number): Erklaerung
   } else {
     text = `${zugText}? ${gegner} antwortet ${antwort}. ${danach}`;
   }
-  return {
-    text,
-    pfeile: [falsch, { von: widerlegung.von, nach: widerlegung.nach, art: 'gegner' }],
-    felder: [],
-  };
+  return erklaerung(text, [falsch, { von: widerlegung.von, nach: widerlegung.nach, art: 'gegner' }]);
 }
 
 /** Was der Spieler nach `st` droht, wenn der Gegner einfach aussetzen dürfte. */
@@ -696,11 +764,11 @@ function drohung(st: Stellung): Zug | null {
  * Antwort des Gegners.
  */
 export function gutErklaerung(st: Stellung, z: Zug, antwort: Zug): Erklaerung {
-  const zugText = san(st, z);
+  const zugText = zugVerweis(san(st, z), z, 'gut');
   const nach = ziehen(st, z);
   const gegner = farbName(nach.amZug);
   const moeglich = zuege(nach).length;
-  const antwortText = san(nach, antwort);
+  const antwortText = zugVerweis(san(nach, antwort), antwort, 'gegner');
   const saetze: string[] = [];
 
   if (imSchach(nach)) {
@@ -713,7 +781,7 @@ export function gutErklaerung(st: Stellung, z: Zug, antwort: Zug): Erklaerung {
     const droht = drohung(nach);
     saetze.push(
       droht
-        ? `${zugText} – kein Schach, aber jetzt droht ${san({ ...nach, amZug: st.amZug, ep: -1 }, droht)}.`
+        ? `${zugText} – kein Schach, aber jetzt droht ${zugVerweis(san({ ...nach, amZug: st.amZug, ep: -1 }, droht), droht, 'gut')}.`
         : `${zugText} – ein stiller Zug: ${gegner} muss ziehen, und jeder Zug macht es schlimmer.`,
     );
   }
@@ -726,22 +794,19 @@ export function gutErklaerung(st: Stellung, z: Zug, antwort: Zug): Erklaerung {
         ? `Also ${antwortText}.`
         : `${gegner} wehrt sich mit ${antwortText}.`,
   );
-  return {
-    text: saetze.join(' '),
-    pfeile: [
-      { von: z.von, nach: z.nach, art: 'gut' },
-      { von: antwort.von, nach: antwort.nach, art: 'gegner' },
-    ],
-    felder: [],
-  };
+  return erklaerung(saetze.join(' '), [
+    { von: z.von, nach: z.nach, art: 'gut' },
+    { von: antwort.von, nach: antwort.nach, art: 'gegner' },
+  ]);
 }
 
 export function mattText(st: Stellung, z: Zug): Erklaerung {
-  return {
-    text: `${san(st, z)} – Matt! ${mattErklaerung(ziehen(st, z))}`,
-    pfeile: [{ von: z.von, nach: z.nach, art: 'gut' }],
-    felder: [koenigFeld(ziehen(st, z).brett, (-st.amZug) as Farbe)],
-  };
+  const nach = ziehen(st, z);
+  return erklaerung(
+    `${zugVerweis(san(st, z), z, 'gut')} – Matt! ${mattGruende(nach)}`,
+    [{ von: z.von, nach: z.nach, art: 'gut' }],
+    [koenigFeld(nach.brett, nach.amZug)],
+  );
 }
 
 /* ------------------------------------------------------------------ *
@@ -1021,13 +1086,13 @@ export function tippKaufen(r: Raetsel, p: Partie): Tipp | null {
     const schach = imSchach(ziehen(st, z));
     return {
       partie: { ...bezahlt, figurVerraten: true },
-      erklaerung: {
-        text: `Zieh mit ${figurName(z.figur, 'dat')} auf ${feldName(z.von)}. ${
+      erklaerung: erklaerung(
+        `Zieh mit ${figurName(z.figur, 'dat')} auf ${feldVerweis(z.von)}. ${
           schach ? 'Der Zug gibt Schach.' : 'Diesmal ist es kein Schach – ein stiller Zug.'
         }`,
-        pfeile: [],
-        felder: [z.von],
-      },
+        [],
+        [z.von],
+      ),
       gespielt: false,
       matt: false,
     };

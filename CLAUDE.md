@@ -232,7 +232,11 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     Daraus kommt alles Weitere: Jeder Zug, der das Matt rechtzeitig erzwingt,
     zählt, nicht nur der von Lichess; ein falscher wird mit seiner Widerlegung
     erklärt (`fehlerErklaerung`), ein Matt mit Fluchtfeldern und Deckern
-    (`mattErklaerung`); der Gegner spielt die zäheste Verteidigung. Gezogen
+    (`mattErklaerung`); der Gegner spielt die zäheste Verteidigung. Züge,
+    Schachgeber, Decker und Felder in den Erklärungen sind Verweise: Die
+    Texte werden mit `⟦Text|Code⟧` gebaut und von `erklaerung` in `teile`
+    zerlegt; ein Tipp darauf zeigt nur diesen Zug oder Schlag auf dem Brett,
+    ein zweiter wieder die ganze Erklärung. Gezogen
     wird erst nach Bestätigung unter dem Brett. Leben, Punkte und Lernweg wie
     bei Sudoku; ein Tipp verrät erst die Figur, der zweite spielt den Zug.
     Derselbe Fehler kostet nur einmal (`falsch` in der Partie). Die Figuren

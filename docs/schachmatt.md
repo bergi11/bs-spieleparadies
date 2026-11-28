@@ -64,6 +64,24 @@ Daraus folgt:
   stillen Zug die Drohung (der Zug, der matt setzte, dürfte der Gegner
   aussetzen).
 
+## Verweise im Text
+
+Züge, schachgebende und deckende Figuren sowie Fluchtfelder sind in jeder
+Erklärung antippbar. Ein Tipp darauf zeigt auf dem Brett nur diesen einen Zug
+oder Schlag als Pfeil (bei Feldern den Pfeil vom Decker aufs Feld) und rahmt
+das Feld ein; ein zweiter Tipp zeigt wieder die ganze Erklärung. Die Farbe der
+Unterstreichung folgt dem Pfeil: grün eigene Züge, rot der falsche Zug, orange
+die Antwort des Gegners, blau reine Felder.
+
+Gebaut werden die Sätze mit Markierungen `⟦Text|Code⟧`; `erklaerung` in
+`logic.ts` zerlegt sie in `teile` und liefert den Klartext daneben.
+`npm run check:chess` prüft, dass jeder Verweis auf echte Felder zeigt und die
+Teile zusammen genau den Klartext ergeben.
+
+Die Verweise stehen mitten im Satz und erreichen nicht die sonst üblichen 44 px
+Höhe; ein Polster vergrößert die Trefferfläche, so weit es ohne größere
+Zeilenabstände geht.
+
 ## Annahmen
 
 - Der Spieler spielt immer von unten; das Brett dreht sich für Schwarz.

@@ -37,6 +37,7 @@ import {
   ziehen,
   zwingtMatt,
   type Daten,
+  type Erklaerung,
   type Partie,
   type Raetsel,
   type Stellung,
@@ -169,6 +170,66 @@ pruefe('Alle Rätsel sind Matt in genau N und passen zur Lösung', kaputt, 0);
 pruefe('Jeder falsche erste Zug hat eine Erklärung', [...leer], []);
 pruefe('Kein Rätsel braucht für alle ersten Züge über 2 s', langsam, 0);
 console.log(`        langsamstes Rätsel: ${schlimmste.id} mit ${Math.round(schlimmste.ms)} ms für alle ersten Züge`);
+
+// ---------------------------------------------------------------- Verweise
+
+/** Ein Verweis muss auf echte Felder zeigen und der Text ohne Klammern bleiben. */
+function verweisFehler(e: Erklaerung): string | null {
+  if (e.teile.map((t) => t.text).join('') !== e.text) return 'Teile ergeben nicht den Text';
+  if (/[⟦⟧]/.test(e.text)) return 'Klammern im Text';
+  for (const t of e.teile) {
+    if (!t.zeigt) continue;
+    if (!t.text) return 'leerer Verweis';
+    if (!t.zeigt.pfeile.length && !t.zeigt.felder.length) return `Verweis „${t.text}“ zeigt nichts`;
+    const felder = [...t.zeigt.felder, ...t.zeigt.pfeile.flatMap((p) => [p.von, p.nach])];
+    if (felder.some((f) => !Number.isInteger(f) || f < 0 || f > 63)) return `Verweis „${t.text}“ zeigt ins Leere`;
+  }
+  return null;
+}
+
+const verweisProbleme: string[] = [];
+let verweise = 0;
+for (const r of DATEN.raetsel) {
+  const start = startVon(r);
+  const n = MATT_IN[r.schwierigkeit];
+  const erklaerungen: Erklaerung[] = zuege(start)
+    .filter((z) => !zwingtMatt(ziehen(start, z), n - 1))
+    .slice(0, 3)
+    .map((z) => fehlerErklaerung(start, z, n));
+  let p = neuePartie();
+  const tipp = tippKaufen(r, p);
+  if (tipp) erklaerungen.push(tipp.erklaerung);
+  for (let i = 0; i < r.loesung.length; i += 2) {
+    const v = zugVersuchen(r, p, r.loesung[i]);
+    if (v.erklaerung) erklaerungen.push(v.erklaerung);
+    p = v.partie;
+  }
+  for (const e of erklaerungen) {
+    verweise += e.teile.filter((t) => t.zeigt).length;
+    const grund = verweisFehler(e);
+    if (grund) verweisProbleme.push(`${r.id}: ${grund}`);
+  }
+}
+pruefe('Verweise in allen Erklärungen gültig', verweisProbleme.slice(0, 5), []);
+console.log(`        ${verweise} Verweise geprüft`);
+{
+  const st = fenLesen('6k1/5p1p/6pB/8/8/8/8/6KQ w - -');
+  const z = zugAus(st, 'h1h2')!;
+  const verweisTexte = fehlerErklaerung(st, z, 1)
+    .teile.filter((t) => t.zeigt)
+    .map((t) => t.text);
+  pruefe('Der falsche Zug ist ein Verweis', verweisTexte, ['Dh2']);
+  const matt = zugVersuchen(
+    { id: 0, schwierigkeit: 'leicht', fen: '6k1/5p1p/6pB/8/8/8/8/6KQ w - -', zuletzt: 'g2g1', loesung: ['h1a8'], lichess: '', wertung: 0 },
+    neuePartie(),
+    'h1a8',
+  ).erklaerung!;
+  pruefe(
+    'Matt: Schachgeber, Decker und Felder sind Verweise',
+    matt.teile.filter((t) => t.zeigt).map((t) => t.text),
+    ['Da8#', 'Die Dame auf a8', 'f8', 'h8', 'g7', 'f7', 'h7'],
+  );
+}
 
 // ---------------------------------------------------------------- Partie
 
