@@ -10,6 +10,21 @@ interface UserRow {
 
 const NAME_MAX = 20;
 
+function checkName(value: unknown): string | Response {
+  const name = typeof value === 'string' ? value.trim() : '';
+  if (!name) return error(400, 'Bitte einen Namen angeben.');
+  if (name.length > NAME_MAX) return error(400, `Name darf höchstens ${NAME_MAX} Zeichen haben.`);
+  return name;
+}
+
+function validAvatar(value: unknown): string | null {
+  return typeof value === 'string' && value ? value.slice(0, 8) : null;
+}
+
+function validColor(value: unknown): string | null {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : null;
+}
+
 export const listUsers: Handler = async (_request, env) => {
   const { results } = await env.DB.prepare(
     'SELECT id, name, avatar, color, created_at FROM users ORDER BY created_at',
@@ -25,16 +40,14 @@ export const createUser: Handler = async (request, env) => {
     return error(400, 'Ungültige Anfrage.');
   }
 
-  const name = typeof body.name === 'string' ? body.name.trim() : '';
-  if (!name) return error(400, 'Bitte einen Namen angeben.');
-  if (name.length > NAME_MAX) return error(400, `Name darf höchstens ${NAME_MAX} Zeichen haben.`);
+  const name = checkName(body.name);
+  if (name instanceof Response) return name;
 
   const user: UserRow = {
     id: crypto.randomUUID(),
     name,
-    avatar: typeof body.avatar === 'string' && body.avatar ? body.avatar.slice(0, 8) : '🎮',
-    color:
-      typeof body.color === 'string' && /^#[0-9a-f]{6}$/i.test(body.color) ? body.color : '#7c5cff',
+    avatar: validAvatar(body.avatar) ?? '🎮',
+    color: validColor(body.color) ?? '#7c5cff',
     created_at: new Date().toISOString(),
   };
 
@@ -51,6 +64,52 @@ export const createUser: Handler = async (request, env) => {
   }
 
   return json({ user }, { status: 201 });
+};
+
+/**
+ * Name, Icon oder Farbe eines Profils ändern. Felder, die fehlen, bleiben wie
+ * sie sind. Die ID bleibt gleich – an ihr hängen die Spielstände.
+ */
+export const updateUser: Handler = async (request, env) => {
+  let body: { id?: unknown; name?: unknown; avatar?: unknown; color?: unknown };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return error(400, 'Ungültige Anfrage.');
+  }
+  if (typeof body.id !== 'string' || !body.id) return error(400, 'Feld "id" fehlt.');
+
+  const current = await env.DB.prepare(
+    'SELECT id, name, avatar, color, created_at FROM users WHERE id = ?',
+  )
+    .bind(body.id)
+    .first<UserRow>();
+  if (!current) return error(404, 'Profil nicht gefunden.');
+
+  let name = current.name;
+  if (body.name !== undefined) {
+    const checked = checkName(body.name);
+    if (checked instanceof Response) return checked;
+    name = checked;
+  }
+
+  const user: UserRow = {
+    ...current,
+    name,
+    avatar: validAvatar(body.avatar) ?? current.avatar,
+    color: validColor(body.color) ?? current.color,
+  };
+
+  try {
+    await env.DB.prepare('UPDATE users SET name = ?, avatar = ?, color = ? WHERE id = ?')
+      .bind(user.name, user.avatar, user.color, user.id)
+      .run();
+  } catch (err) {
+    if (String(err).includes('UNIQUE')) return error(409, 'Diesen Namen gibt es schon.');
+    throw err;
+  }
+
+  return json({ user });
 };
 
 /**

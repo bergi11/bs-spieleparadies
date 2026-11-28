@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
+import { Avatar } from '../components/Avatar';
 
 // Der letzte geladene Stand, damit die Liste auch offline etwas zeigt.
 const CACHE_KEY = 'bsp.bestenliste';
@@ -100,9 +101,11 @@ export function Bestenliste({ onExit }: { onExit: () => void }) {
                     {plaetze.map((p, i) => (
                       <li key={p.spieler.id} className={i === 0 ? 'platz platz-erster' : 'platz'}>
                         <span className="platz-nummer">{i + 1}</span>
-                        <span className="profile-avatar" style={{ background: p.spieler.color }}>
-                          {p.spieler.avatar}
-                        </span>
+                        {i === 0 ? (
+                          <SiegerAvatar avatar={p.spieler.avatar} color={p.spieler.color} />
+                        ) : (
+                          <Avatar avatar={p.spieler.avatar} color={p.spieler.color} />
+                        )}
                         <span className="platz-name">
                           <strong>{p.spieler.name}</strong>
                           <span className="muted">{p.text}</span>
@@ -117,5 +120,19 @@ export function Bestenliste({ onExit }: { onExit: () => void }) {
           })}
       </div>
     </div>
+  );
+}
+
+/** Wer vorne liegt, darf sich zeigen: einmal beim Öffnen, danach auf Tipp. */
+function SiegerAvatar({ avatar, color }: { avatar: string; color: string }) {
+  const [play, setPlay] = useState(1);
+  return (
+    <button
+      className="avatar-button"
+      onClick={() => setPlay((n) => n + 1)}
+      aria-label="Siegertier tanzen lassen"
+    >
+      <Avatar avatar={avatar} color={color} play={play} />
+    </button>
   );
 }

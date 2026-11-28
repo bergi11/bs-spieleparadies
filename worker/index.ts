@@ -2,7 +2,7 @@ import { type Env, type Handler, error } from './lib/http';
 import { hasValidSession } from './lib/auth';
 import { login } from './routes/login';
 import { readSession, logout } from './routes/session';
-import { listUsers, createUser, deleteUser } from './routes/users';
+import { listUsers, createUser, updateUser, deleteUser } from './routes/users';
 import { readSave, writeSave } from './routes/saves';
 import { readScores } from './routes/scores';
 
@@ -17,7 +17,7 @@ import { readScores } from './routes/scores';
 const ROUTES: Record<string, Record<string, Handler>> = {
   '/api/login': { POST: login },
   '/api/session': { GET: readSession, DELETE: logout },
-  '/api/users': { GET: listUsers, POST: createUser, DELETE: deleteUser },
+  '/api/users': { GET: listUsers, POST: createUser, PATCH: updateUser, DELETE: deleteUser },
   '/api/saves': { GET: readSave, PUT: writeSave },
   '/api/scores': { GET: readScores },
 };

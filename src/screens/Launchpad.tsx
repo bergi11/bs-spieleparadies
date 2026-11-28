@@ -4,6 +4,7 @@ import { adoptAll, localStates, onPendingChange, pendingCount, pushAll } from '.
 import { useOnline } from '../lib/useOnline';
 import type { Farbschema } from '../lib/useEinstellungen';
 import { GAMES, type GameDefinition } from '../games/registry';
+import { Avatar } from '../components/Avatar';
 
 interface Props {
   user: User;
@@ -116,9 +117,7 @@ export function Launchpad({
             🏆
           </button>
           <button className="avatar-button" onClick={onSwitchUser} aria-label="Profil wechseln">
-          <span className="profile-avatar" style={{ background: user.color }}>
-            {user.avatar}
-            </span>
+            <Avatar avatar={user.avatar} color={user.color} />
           </button>
         </div>
       </header>

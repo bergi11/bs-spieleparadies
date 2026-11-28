@@ -67,6 +67,13 @@ Handler in `worker/routes/` **und** einen Eintrag in der `ROUTES`-Tabelle in
 Es gibt **ein gemeinsames Passwort** für die ganze Seite (`SITE_PASSWORD`).
 Nach dem Login setzt `worker/lib/auth.ts` ein signiertes HttpOnly-Cookie.
 
+Name, Icon und Farbe eines Profils lassen sich nachträglich ändern (✎ in der
+Profilauswahl, `PATCH /api/users`); die ID bleibt, an ihr hängen die Spielstände.
+Die Tier-Icons haben je eine kleine Animation (`src/components/Avatar.tsx`,
+Keyframes `.tier-*` in `styles.css`). Sie spielt beim Auswählen des Icons und
+für Platz 1 der Bestenliste. Ein neues Tier-Icon braucht einen Eintrag in
+`TIER_ANIMATION` und eigene Keyframes.
+
 Die Profile dahinter sind **reine Namensschilder, kein Sicherheitsmerkmal**.
 Wer die Seite offen hat, kann jedes Profil auswählen und dessen Spielstände
 ändern. Das ist so gewollt. Also: keine Funktion bauen, die sich darauf

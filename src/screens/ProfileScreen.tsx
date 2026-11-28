@@ -1,8 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api, type User } from '../lib/api';
-
-const AVATARS = ['🎮', '🦊', '🐙', '🐼', '🐧', '🦉', '🐳', '🌵', '🍄', '⭐', '🍕', '🐝'];
-const COLORS = ['#7c5cff', '#3ddc97', '#ffb703', '#ff5d8f', '#4cc9f0', '#f77f00'];
+import { AVATARS, Avatar, AvatarEmoji, COLORS } from '../components/Avatar';
 
 interface Props {
   users: User[];
@@ -13,8 +11,11 @@ interface Props {
   onLogout: () => void;
 }
 
+/** Offen ist höchstens ein Formular: ein neues Profil oder ein bestehendes. */
+type Form = { kind: 'neu' } | { kind: 'bearbeiten'; user: User } | null;
+
 export function ProfileScreen({ users, activeUserId, onSelect, onChanged, onClose, onLogout }: Props) {
-  const [creating, setCreating] = useState(users.length === 0);
+  const [form, setForm] = useState<Form>(users.length === 0 ? { kind: 'neu' } : null);
 
   return (
     <div className="centered">
@@ -24,33 +25,42 @@ export function ProfileScreen({ users, activeUserId, onSelect, onChanged, onClos
         {users.length > 0 && (
           <ul className="profile-list">
             {users.map((user) => (
-              <li key={user.id}>
+              <li key={user.id} className="profile-row">
                 <button
                   className={user.id === activeUserId ? 'profile active' : 'profile'}
                   onClick={() => onSelect(user.id)}
                 >
-                  <span className="profile-avatar" style={{ background: user.color }}>
-                    {user.avatar}
-                  </span>
+                  <Avatar avatar={user.avatar} color={user.color} />
                   <span className="profile-name">{user.name}</span>
                   {user.id === activeUserId && <span className="profile-check">✓</span>}
+                </button>
+                <button
+                  className="icon-button profile-edit"
+                  onClick={() => setForm({ kind: 'bearbeiten', user })}
+                  aria-label={`${user.name} bearbeiten`}
+                >
+                  ✎
                 </button>
               </li>
             ))}
           </ul>
         )}
 
-        {creating ? (
-          <NewProfileForm
-            onCancel={users.length > 0 ? () => setCreating(false) : undefined}
-            onCreated={async (id) => {
+        {form ? (
+          <ProfileForm
+            // Ohne key behielte das Formular beim Wechsel zu einem anderen
+            // Profil die Eingaben des vorigen.
+            key={form.kind === 'bearbeiten' ? form.user.id : 'neu'}
+            user={form.kind === 'bearbeiten' ? form.user : undefined}
+            onCancel={users.length > 0 ? () => setForm(null) : undefined}
+            onSaved={async (id) => {
               await onChanged();
-              setCreating(false);
-              onSelect(id);
+              setForm(null);
+              if (form.kind === 'neu') onSelect(id);
             }}
           />
         ) : (
-          <button className="button button-ghost" onClick={() => setCreating(true)}>
+          <button className="button button-ghost" onClick={() => setForm({ kind: 'neu' })}>
             + Neues Profil
           </button>
         )}
@@ -70,18 +80,26 @@ export function ProfileScreen({ users, activeUserId, onSelect, onChanged, onClos
   );
 }
 
-function NewProfileForm({
-  onCreated,
+function ProfileForm({
+  user,
+  onSaved,
   onCancel,
 }: {
-  onCreated: (id: string) => void | Promise<void>;
+  user?: User;
+  onSaved: (id: string) => void | Promise<void>;
   onCancel?: () => void;
 }) {
-  const [name, setName] = useState('');
-  const [avatar, setAvatar] = useState(AVATARS[0]);
-  const [color, setColor] = useState(COLORS[0]);
+  const [name, setName] = useState(user?.name ?? '');
+  const [avatar, setAvatar] = useState(user?.avatar ?? AVATARS[0]);
+  const [color, setColor] = useState(user?.color ?? COLORS[0]);
+  // Zählt jede Auswahl eines Icons hoch und startet damit dessen Animation.
+  const [play, setPlay] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Ein älteres Profil kann ein Icon tragen, das nicht mehr zur Auswahl steht –
+  // es soll beim Bearbeiten nicht stillschweigend verloren gehen.
+  const avatars = AVATARS.includes(avatar) || !user ? AVATARS : [user.avatar, ...AVATARS];
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -90,10 +108,14 @@ function NewProfileForm({
     setBusy(true);
     setError(null);
     try {
-      const { user } = await api.createUser({ name: name.trim(), avatar, color });
-      await onCreated(user.id);
+      const input = { name: name.trim(), avatar, color };
+      const { user: saved } = user
+        ? await api.updateUser(user.id, input)
+        : await api.createUser(input);
+      await onSaved(saved.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Profil konnte nicht angelegt werden.');
+      const fallback = user ? 'Profil konnte nicht gespeichert werden.' : 'Profil konnte nicht angelegt werden.';
+      setError(err instanceof Error ? err.message : fallback);
     } finally {
       setBusy(false);
     }
@@ -101,25 +123,37 @@ function NewProfileForm({
 
   return (
     <form className="new-profile" onSubmit={submit}>
+      <div className="profile-preview">
+        <Avatar avatar={avatar} color={color} play={play} />
+        <strong>{user ? 'Profil bearbeiten' : 'Neues Profil'}</strong>
+      </div>
+
       <input
         className="input"
         value={name}
         onChange={(event) => setName(event.target.value)}
         placeholder="Name"
         maxLength={20}
-        autoFocus
+        // Beim Bearbeiten will man oft nur das Icon tauschen; die Tastatur
+        // würde dann die halbe Auswahl verdecken.
+        autoFocus={!user}
         enterKeyHint="done"
       />
 
       <div className="picker">
-        {AVATARS.map((option) => (
+        {avatars.map((option) => (
           <button
             key={option}
             type="button"
             className={option === avatar ? 'chip active' : 'chip'}
-            onClick={() => setAvatar(option)}
+            onClick={() => {
+              setAvatar(option);
+              setPlay((n) => n + 1);
+            }}
+            aria-label={`Icon ${option}`}
+            aria-pressed={option === avatar}
           >
-            {option}
+            <AvatarEmoji avatar={option} play={option === avatar ? play : 0} />
           </button>
         ))}
       </div>
@@ -141,7 +175,7 @@ function NewProfileForm({
 
       <div className="sheet-actions">
         <button className="button" type="submit" disabled={busy || !name.trim()}>
-          {busy ? 'Moment…' : 'Anlegen'}
+          {busy ? 'Moment…' : user ? 'Speichern' : 'Anlegen'}
         </button>
         {onCancel && (
           <button className="button button-ghost" type="button" onClick={onCancel}>

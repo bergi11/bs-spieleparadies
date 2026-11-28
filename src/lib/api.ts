@@ -94,6 +94,12 @@ export const api = {
   createUser: (input: { name: string; avatar: string; color: string }) =>
     request<{ user: User }>('/api/users', { method: 'POST', body: JSON.stringify(input) }),
 
+  updateUser: (id: string, input: { name: string; avatar: string; color: string }) =>
+    request<{ user: User }>('/api/users', {
+      method: 'PATCH',
+      body: JSON.stringify({ id, ...input }),
+    }),
+
   deleteUser: (id: string) =>
     request<{ ok: true }>(`/api/users?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
