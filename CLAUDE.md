@@ -208,8 +208,10 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     teilen sich beide. Jede Ziffer hat ihre Farbe (`--sdk-1` bis `--sdk-9`,
     mit eigenen Werten fürs helle Schema). Ein Druck auf ein leeres Feld öffnet
     ringsum ein Zahlenrad: antippen, oder halten und in Richtung der Ziffer
-    wischen – gewählt wird nach der Richtung. Blass sind Ziffern, die in
-    Zeile, Spalte oder Block schon stehen oder dort gestrichen sind.
+    wischen – gewählt wird nach der Richtung. Blass sind nur Ziffern, die
+    schon alle neunmal auf dem Brett stehen (`fertigeZiffern`). Ziffern aus
+    Zeile, Spalte oder Block abzublenden, machte das Spiel im Test zu leicht –
+    das nicht wieder einbauen.
     Umschalter Zahl/Notiz; eine Zahl wird erst nach Bestätigung unter dem
     Brett eingetragen, Notizen sofort. Leben, Tipps, Punkte (100/200/400) und
     der Lernweg nach Aufgeben oder Verlieren laufen wie bei Waudoku. Eine

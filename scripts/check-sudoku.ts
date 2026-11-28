@@ -12,10 +12,10 @@ import {
   LEBEN,
   PARTNER,
   PUNKTE,
-  ausgeschlossen,
   aufgeben,
   aufgedeckt,
   bit,
+  fertigeZiffern,
   brett,
   hinweisText,
   hinweisZiele,
@@ -180,11 +180,7 @@ const falsch = richtig === 9 ? 1 : richtig + 1;
     ['fehler', 0, LEBEN - 1],
   );
   pruefe('… und gilt danach im Feld als gestrichen', (schlecht.partie.gestrichen[leer] & bit(falsch)) > 0, true);
-  pruefe(
-    '… und das Rad blendet sie dort ab',
-    (ausgeschlossen(r, schlecht.partie, leer) & bit(falsch)) > 0,
-    true,
-  );
+  pruefe('Das Rad blendet am Anfang nichts ab', fertigeZiffern(r, schlecht.partie), 0);
 
   const vorgabeFeld = vorgabe.findIndex(Boolean);
   pruefe('Auf Vorgaben lässt sich nichts setzen', zifferSetzen(r, p, vorgabeFeld, 1).ergebnis, 'nichts');
@@ -211,6 +207,13 @@ const falsch = richtig === 9 ? 1 : richtig + 1;
   // Ganz ausgefüllt ist gewonnen, mit voller Punktzahl.
   const p: Partie = { ...neuePartie(), ziffern: vorgabe.map((v, f) => (v ? 0 : loesung[f])) };
   pruefe('Volles Brett ist gewonnen', status(r, p), 'gewonnen');
+  pruefe('… und jede Ziffer ist fertig', fertigeZiffern(r, p), 0x1ff);
+  const ohneEine: Partie = { ...p, ziffern: p.ziffern.map((z, f) => (f === leer ? 0 : z)) };
+  pruefe(
+    'Fehlt eine Ziffer, ist nur sie nicht fertig',
+    fertigeZiffern(r, ohneEine),
+    0x1ff & ~bit(richtig),
+  );
   pruefe('… mit voller Punktzahl', punkte(r, p), PUNKTE[r.schwierigkeit]);
   pruefe('… und je verlorenem Leben ein Viertel weniger', punkte(r, { ...p, leben: 1 }), PUNKTE[r.schwierigkeit] / 2);
 }

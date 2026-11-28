@@ -11,8 +11,8 @@ import {
   abzugJeLeben,
   aufgeben,
   aufgedeckt,
-  ausgeschlossen,
   bit,
+  fertigeZiffern,
   blockVon,
   brett,
   hinweisText,
@@ -347,7 +347,7 @@ export function Sudoku({ user, onExit }: GameProps) {
     setVorgemerkt({ feld, ziffer });
   };
 
-  const gesperrt = rad ? ausgeschlossen(raetsel, partie, rad.feld) : 0;
+  const gesperrt = fertigeZiffern(raetsel, partie);
 
   // Solange der Finger nach dem Öffnen aufliegt, folgt das Rad ihm übers
   // ganze Fenster – nicht nur über das Feld, auf dem er anfing.
@@ -945,8 +945,8 @@ function Regeln() {
           loslassen.
         </li>
         <li>
-          Blass im Rad sind Ziffern, die in Zeile, Spalte oder Block schon stehen oder dort schon
-          als falsch aufgefallen sind.
+          Blass im Rad sind nur Ziffern, die schon alle neunmal auf dem Brett stehen. Ob eine Ziffer
+          in Zeile, Spalte oder Block schon vorkommt, musst du selbst sehen.
         </li>
         <li>
           Unten wechselst du zwischen ✏️ Zahl und 📝 Notiz. Eine Zahl wird erst eingetragen, wenn du

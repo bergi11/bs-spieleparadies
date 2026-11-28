@@ -532,8 +532,8 @@ export interface Partie {
   notizen: number[];
   /**
    * Ziffern, die je Feld sicher wegfallen, weil ein Tipp sie gestrichen hat
-   * oder weil sie dort schon einmal falsch waren. Das Rad zeigt sie blass, und
-   * der Solver rechnet bei Tipps mit ihnen.
+   * oder weil sie dort schon einmal falsch waren. Der Solver rechnet bei
+   * Tipps mit ihnen; im Rad bleiben sie wählbar.
    */
   gestrichen: number[];
   leben: number;
@@ -630,15 +630,16 @@ export const punkte = (raetsel: Raetsel, partie: Partie): number =>
   status(raetsel, partie) === 'gewonnen' ? moeglichePunkte(raetsel, partie) : 0;
 
 /**
- * Ziffern, die in einem Feld sichtbar nicht gehen: Sie stehen schon in Zeile,
- * Spalte oder Block, oder sie sind gestrichen. Das Rad blendet sie ab – es
- * verrät nichts, was nicht schon auf dem Brett steht.
+ * Ziffern, die schon alle neunmal auf dem Brett stehen. Nur sie blendet das
+ * Rad ab. Was in Zeile, Spalte oder Block schon steht, bleibt wählbar: Das
+ * selbst zu sehen, ist das Spiel – im Test machte das Abblenden es zu leicht.
  */
-export function ausgeschlossen(raetsel: Raetsel, partie: Partie, feld: number): number {
-  const werte = brett(raetsel, partie);
-  let maske = partie.gestrichen[feld];
-  for (const p of PARTNER[feld]) if (werte[p]) maske |= bit(werte[p]);
-  return maske & ALLE;
+export function fertigeZiffern(raetsel: Raetsel, partie: Partie): number {
+  const anzahl = Array<number>(10).fill(0);
+  for (const w of brett(raetsel, partie)) anzahl[w]++;
+  let maske = 0;
+  for (let z = 1; z <= 9; z++) if (anzahl[z] === 9) maske |= bit(z);
+  return maske;
 }
 
 export type Ergebnis = 'gesetzt' | 'fehler' | 'nichts';
