@@ -19,6 +19,7 @@ import {
   type Bereich,
   type Bonus,
 } from './sheet';
+import { fuchsPunkte, titelFuer } from '../clever-shared/wuerfel';
 
 /**
  * Regelkern von Clever 4Ever. Bewusst ohne React und ohne Zufall: alle
@@ -444,9 +445,7 @@ export function werten(blatt: Blatt): Wertung {
   const gruen = punkteGruen(blatt);
   const pink = punktePink(blatt);
 
-  // Jeder Fuchs zählt so viel wie der schwächste Bereich.
-  const schwaechster = Math.min(gelb, blau, grau, gruen, pink);
-  const fuechse = blatt.fuechse * schwaechster;
+  const fuechse = fuchsPunkte(blatt.fuechse, [gelb, blau, grau, gruen, pink]);
 
   const gesamt = gelb + blau + grau + gruen + pink + fuechse;
   return {
@@ -457,8 +456,7 @@ export function werten(blatt: Blatt): Wertung {
     pink,
     fuechse,
     gesamt,
-    // Zur Sicherheit der letzte Eintrag, falls die Tabelle je eine Lücke bekommt.
-    titel: (TITEL.find((t) => gesamt >= t.ab) ?? TITEL[TITEL.length - 1]).text,
+    titel: titelFuer(gesamt, TITEL),
   };
 }
 

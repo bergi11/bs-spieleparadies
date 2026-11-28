@@ -7,6 +7,7 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit && tsc --noEmit -p worker",
     "check:clever": "rolldown scripts/check-clever.ts -o node_modules/.tmp-check.mjs -f esm -p node && node node_modules/.tmp-check.mjs",
+    "check:clever3": "rolldown scripts/check-clever3.ts -o node_modules/.tmp-check-clever3.mjs -f esm -p node && node node_modules/.tmp-check-clever3.mjs",
     "check:intersections": "rolldown scripts/check-intersections.ts -o node_modules/.tmp-check-int.mjs -f esm -p node && node node_modules/.tmp-check-int.mjs",
     "check:skyscrapers": "rolldown scripts/check-skyscrapers.ts -o node_modules/.tmp-check-sky.mjs -f esm -p node && node node_modules/.tmp-check-sky.mjs",
     "check:nonograms": "rolldown scripts/check-nonograms.ts -o node_modules/.tmp-check-nono.mjs -f esm -p node && node node_modules/.tmp-check-nono.mjs",
