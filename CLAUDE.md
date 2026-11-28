@@ -144,6 +144,13 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
 
 - Fertig: Login, Profile, Launchpad mit Favoriten, Spielstände, Wörtchen (deutsches Wordle)
   und Wortsalat (Buchstabenrad mit Kreuzworträtsel).
+  Wörtchen gibt es mit fünf, sechs und sieben Buchstaben, je mit eigenem
+  Tageswort und eigener Statistik. Die Felder oben im Spielstand sind die fünf
+  Buchstaben (so lagen alte Stände schon), sechs und sieben stehen unter
+  `longer`. Für fünf ist die Lösungsliste von wordle-de kuratiert, für sechs
+  und sieben sind es geläufige Hauptwörter, die `build-words.mjs` mit
+  Sperrliste aus derselben Quelle wie das Galgenmännchen zieht
+  (`scripts/lib/common-nouns.mjs`).
 - Fertig, aber noch wenig gespielt: Clever 4Ever (Würfelspiel, Solo-Variante).
   Regeln, Blattdaten und die getroffenen Annahmen: `docs/clever-4ever.md`.
   Dazu Galgenmännchen (klassisches Hangman, elf Fehlversuche).
@@ -237,7 +244,7 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
   `npm run check:crossword`, `npm run check:blocks`, `npm run check:waudoku`
   und `npm run check:sudoku`.
 - Die JSON-Dateien unter `src/games/*/` sind erzeugt, nicht handgepflegt:
-  `npm run words` für Wörtchen, `npm run words:puzzle` für die Level von
+  `npm run words` für Wörtchen (alle drei Längen), `npm run words:puzzle` für die Level von
   Wortsalat, `npm run words:hangman` für die Rätselwörter des Galgenmännchens,
   `npm run words:intersections` für Wortlisten, Regeln und Rätsel der
   Schnittpunkte, `npm run puzzles:skyscrapers` für die Rätsel der Wolkenkratzer,

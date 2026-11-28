@@ -838,6 +838,18 @@ h3 {
   padding: 0.75rem;
   min-height: 0;
   position: relative;
+  /* Liefert die Höhe für cqh im Raster. */
+  container-type: size;
+}
+
+.wordle-laengen {
+  display: flex;
+  justify-content: center;
+  padding: 0.5rem 0.75rem 0;
+}
+
+.wordle-laengen .stufen-wahl-knopf {
+  min-width: 5rem;
 }
 
 .wordle-grid {
@@ -846,13 +858,43 @@ h3 {
   gap: 0.4rem;
   /* Das Raster darf nie breiter werden, als die Höhe hergibt – sonst
      rutscht die Tastatur auf kleinen Displays aus dem Bild. */
-  width: min(100%, 21rem, calc((100% - 2rem) * 5 / 6));
+  width: min(100%, 21rem, calc((100% - 2rem) * 5 / 6), calc(100cqh * 5 / 6));
+}
+
+/* Längere Wörter: die Felder werden schmaler statt das Raster höher. Sechs
+   Zeilen bleiben gleich hoch wie die Breite es erlaubt, nie höher als der
+   Platz über der Tastatur. */
+.wordle-grid-6 {
+  width: min(100%, 24rem, 100cqh);
+  gap: 0.35rem;
+}
+
+.wordle-grid-7 {
+  width: min(100%, 26rem, calc(100cqh * 7 / 6));
+  gap: 0.3rem;
 }
 
 .wordle-row {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(var(--wordle-spalten, 5), 1fr);
   gap: 0.4rem;
+}
+
+.wordle-grid-6 .wordle-row {
+  gap: 0.35rem;
+}
+
+.wordle-grid-7 .wordle-row {
+  gap: 0.3rem;
+}
+
+.wordle-grid-6 .tile {
+  font-size: clamp(1.2rem, 6vw, 1.8rem);
+}
+
+.wordle-grid-7 .tile {
+  font-size: clamp(1.1rem, 5.2vw, 1.6rem);
+  border-radius: 6px;
 }
 
 .tile {

@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import type { User } from '../lib/api';
 import { Wordle } from './wordle/Wordle';
-import { mergeSaves as mergeWordle } from './wordle/logic';
+import { mergeSaves as mergeWordle, totals as wordleTotals } from './wordle/logic';
 import { WordPuzzle } from './wordpuzzle/WordPuzzle';
 import { Clever } from './clever/Clever';
 import { CleverHochDrei } from './clever3/CleverHochDrei';
@@ -54,15 +54,13 @@ export const GAMES: GameDefinition[] = [
     accent: '#3ddc97',
     component: Wordle,
     summary: (state) => {
-      const s = state as { stats?: { played?: number; streak?: number } } | null;
-      if (!s?.stats?.played) return null;
-      const { played = 0, streak = 0 } = s.stats;
+      const { played, streak } = wordleTotals(state);
+      if (!played) return null;
       return `${played} gespielt · Serie ${streak}`;
     },
     bestwert: (state) => {
-      const s = state as { stats?: { won?: number; maxStreak?: number } } | null;
-      if (!s?.stats?.won) return null;
-      const { won = 0, maxStreak = 0 } = s.stats;
+      const { won, maxStreak } = wordleTotals(state);
+      if (!won) return null;
       return { wert: won, text: `${won} gelöst · beste Serie ${maxStreak}` };
     },
     merge: mergeWordle,
