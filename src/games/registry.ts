@@ -247,16 +247,16 @@ export const GAMES: GameDefinition[] = [
     accent: '#ff8fa3',
     component: Waudoku,
     summary: (state) => {
-      const s = state as { stats?: { geloest?: number; serie?: number } } | null;
+      const s = state as { stats?: { punkte?: number; geloest?: number; serie?: number } } | null;
       if (!s?.stats?.geloest) return null;
-      const { geloest = 0, serie = 0 } = s.stats;
-      return `${geloest} gelöst · Serie ${serie}`;
+      const { punkte = 0, serie = 0 } = s.stats;
+      return `${punkte} Punkte · Serie ${serie}`;
     },
     bestwert: (state) => {
-      const s = state as { stats?: { geloest?: number; makellos?: number } } | null;
+      const s = state as { stats?: { punkte?: number; geloest?: number } } | null;
       if (!s?.stats?.geloest) return null;
-      const { geloest = 0, makellos = 0 } = s.stats;
-      return { wert: geloest, text: `${geloest} gelöst · ${makellos} fehlerfrei` };
+      const { punkte = 0, geloest = 0 } = s.stats;
+      return { wert: punkte, text: `${punkte} Punkte · ${geloest} gelöst` };
     },
   },
 ];

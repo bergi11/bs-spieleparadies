@@ -6,17 +6,25 @@ import {
   HUND,
   KREUZ,
   LEBEN,
-  TIPPS,
+  PUNKTE,
+  abzugJeLeben,
+  aufgeben,
+  aufgedeckt,
   blockiert,
+  hinweisText,
+  hinweisZiele,
   hundTippen,
   kreuzTippen,
+  moeglichePunkte,
   neuePartie,
   partieLaden,
+  punkte,
   spalteVon,
   status as statusVon,
-  tippen,
+  tippKaufen,
   zeileVon,
   type Daten,
+  type Hinweis,
   type Partie,
   type Raetsel,
   type Schwierigkeit,
@@ -30,6 +38,24 @@ const STUFEN: { id: Schwierigkeit; name: string }[] = [
   { id: 'leicht', name: 'Leicht' },
   { id: 'mittel', name: 'Mittel' },
   { id: 'schwer', name: 'Schwer' },
+];
+
+/**
+ * Wie die Tipps die Bereiche nennen. Die Reihenfolge folgt `--wau-1` bis
+ * `--wau-10` in `styles.css` – wer dort eine Farbe tauscht, tauscht hier den
+ * Namen mit.
+ */
+const BEREICH_NAMEN = [
+  'Rosa',
+  'Apricot',
+  'Gelb',
+  'Grün',
+  'Türkis',
+  'Blau',
+  'Lila',
+  'Pink',
+  'Orange',
+  'Oliv',
 ];
 
 const LISTEN: Record<Schwierigkeit, Raetsel[]> = {
@@ -48,13 +74,21 @@ const DOPPELTIPP_MS = 320;
 /** Der Jubel auf dem Brett soll zu sehen sein, bevor das Blatt ihn verdeckt. */
 const BLATT_VERZUG_MS = 1200;
 
+/** Abstand, in dem nach dem Ende die fehlenden Hunde einzeln auftauchen. */
+const AUFDECKEN_MS = 350;
+
+/** So lange wartet ein Knopf mit Rückfrage auf den zweiten Druck. */
+const RUECKFRAGE_MS = 3000;
+
 export interface WaudokuStats {
   gespielt: number;
   geloest: number;
-  /** Gelöst, ohne ein Leckerli zu verlieren und ohne Tipp. */
+  /** Gelöst, ohne ein Leckerli zu verlieren – also auch ohne Tipp. */
   makellos: number;
   serie: number;
   besteSerie: number;
+  /** Summe aller gewonnenen Punkte; zählt für die Bestenliste. */
+  punkte: number;
 }
 
 /** Wo man in einer Schwierigkeit gerade steht. */
@@ -71,12 +105,25 @@ export interface WaudokuSave {
   stats: WaudokuStats;
 }
 
-const LEERE_STATS: WaudokuStats = { gespielt: 0, geloest: 0, makellos: 0, serie: 0, besteSerie: 0 };
+const LEERE_STATS: WaudokuStats = {
+  gespielt: 0,
+  geloest: 0,
+  makellos: 0,
+  serie: 0,
+  besteSerie: 0,
+  punkte: 0,
+};
 
 const EMPTY: WaudokuSave = { stufe: 'leicht', plaetze: {}, stats: LEERE_STATS };
 
 const gueltigeStufe = (wert: unknown): Schwierigkeit =>
   STUFEN.some((s) => s.id === wert) ? (wert as Schwierigkeit) : 'leicht';
+
+/** Ältere Stände kennen noch keine Punkte – sie fangen bei null an. */
+const statsVon = (roh: Partial<WaudokuStats> | undefined): WaudokuStats => ({
+  ...LEERE_STATS,
+  ...roh,
+});
 
 /** Das Rätsel eines Platzes; fehlt es nach neu erzeugten Daten, das erste der Stufe. */
 function raetselVon(stufe: Schwierigkeit, platz: Platz | undefined): Raetsel {
@@ -88,20 +135,37 @@ function partieVon(raetsel: Raetsel, platz: Platz | undefined): Partie {
   return platz?.raetsel === raetsel.id ? partieLaden(raetsel, platz.partie) : neuePartie(raetsel);
 }
 
-function merken(stats: WaudokuStats, ende: Status, partie: Partie): WaudokuStats {
-  const gewonnen = ende === 'gewonnen';
+function merken(stats: WaudokuStats, raetsel: Raetsel, partie: Partie): WaudokuStats {
+  const gewonnen = statusVon(raetsel, partie) === 'gewonnen';
   const serie = gewonnen ? stats.serie + 1 : 0;
   return {
     gespielt: stats.gespielt + 1,
     geloest: stats.geloest + (gewonnen ? 1 : 0),
-    makellos:
-      stats.makellos + (gewonnen && partie.leben === LEBEN && partie.tipps === 0 ? 1 : 0),
+    makellos: stats.makellos + (gewonnen && partie.leben === LEBEN ? 1 : 0),
     serie,
     besteSerie: Math.max(stats.besteSerie, serie),
+    punkte: stats.punkte + punkte(raetsel, partie),
   };
 }
 
 type Effekt = { feld: number; art: 'richtig' | 'falsch'; nr: number };
+
+/** Ein Knopf, der erst beim zweiten Druck innerhalb kurzer Zeit auslöst. */
+function useRueckfrage(): [boolean, (aktion: () => void) => void, () => void] {
+  const [offen, setOffen] = useState(false);
+  useEffect(() => {
+    if (!offen) return;
+    const timer = setTimeout(() => setOffen(false), RUECKFRAGE_MS);
+    return () => clearTimeout(timer);
+  }, [offen]);
+  const druecken = (aktion: () => void) => {
+    if (offen) {
+      setOffen(false);
+      aktion();
+    } else setOffen(true);
+  };
+  return [offen, druecken, () => setOffen(false)];
+}
 
 export function Waudoku({ user, onExit }: GameProps) {
   const { state: save, save: persist, status: speicher } = useGameSave<WaudokuSave>(
@@ -115,17 +179,22 @@ export function Waudoku({ user, onExit }: GameProps) {
   const [blattBereit, setBlattBereit] = useState(false);
   const [blattZu, setBlattZu] = useState(false);
   const [effekt, setEffekt] = useState<Effekt | null>(null);
+  const [leckerliWeg, setLeckerliWeg] = useState<{ index: number; nr: number } | null>(null);
+  const [hinweis, setHinweis] = useState<{ hinweis: Hinweis; nr: number } | null>(null);
+  const [tippFrage, tippDruecken, tippVergessen] = useRueckfrage();
+  const [aufgebenFrage, aufgebenDruecken, aufgebenVergessen] = useRueckfrage();
 
   const stufe = gueltigeStufe(save.stufe);
   const platz = save.plaetze?.[stufe];
   const raetsel = raetselVon(stufe, platz);
   const partie = useMemo(() => partieVon(raetsel, platz), [raetsel, platz]);
   const { n, bereiche } = raetsel;
-  const stats = save.stats ?? LEERE_STATS;
+  const stats = statsVon(save.stats);
 
   const zustand = statusVon(raetsel, partie);
   const laeuft = zustand === 'laeuft' && speicher !== 'laden';
   const nummer = LISTEN[stufe].indexOf(raetsel) + 1;
+  const wert = moeglichePunkte(raetsel, partie);
 
   const gesperrt = useMemo(() => blockiert(raetsel, partie.zellen), [raetsel, partie.zellen]);
   const besetzteBereiche = useMemo(() => {
@@ -133,6 +202,13 @@ export function Waudoku({ user, onExit }: GameProps) {
     partie.zellen.forEach((z, feld) => z === HUND && menge.add(bereiche[feld]));
     return menge;
   }, [bereiche, partie.zellen]);
+
+  /** Nach dem Ende: welcher fehlende Hund als wievielter auftaucht. */
+  const aufdecken = useMemo(() => {
+    const reihenfolge = new Map<number, number>();
+    aufgedeckt(raetsel, partie).forEach((feld, i) => reihenfolge.set(feld, i));
+    return reihenfolge;
+  }, [raetsel, partie]);
 
   /** Welche Kanten eines Feldes eine Bereichsgrenze sind – die werden dick. */
   const raender = useMemo(
@@ -150,16 +226,20 @@ export function Waudoku({ user, onExit }: GameProps) {
     [bereiche, n],
   );
 
-  // Das Ergebnisblatt kommt mit etwas Verzug, damit man den Jubel sieht.
+  const quelle = useMemo(() => new Set(hinweis?.hinweis.quelle ?? []), [hinweis]);
+  const ziele = useMemo(() => new Set(hinweis ? hinweisZiele(hinweis.hinweis) : []), [hinweis]);
+
+  // Das Ergebnisblatt kommt erst, wenn der Jubel oder das Aufdecken zu sehen war.
+  const verzug = BLATT_VERZUG_MS + aufdecken.size * AUFDECKEN_MS;
   useEffect(() => {
     if (zustand === 'laeuft') {
       setBlattBereit(false);
       setBlattZu(false);
       return;
     }
-    const timer = setTimeout(() => setBlattBereit(true), BLATT_VERZUG_MS);
+    const timer = setTimeout(() => setBlattBereit(true), verzug);
     return () => clearTimeout(timer);
-  }, [zustand, raetsel.id]);
+  }, [zustand, raetsel.id, verzug]);
 
   useEffect(() => {
     if (!effekt) return;
@@ -174,22 +254,25 @@ export function Waudoku({ user, onExit }: GameProps) {
     if (art === 'falsch') navigator.vibrate?.(120);
   };
 
+  const leckerliVerlieren = (uebrig: number) => {
+    effektNr.current++;
+    setLeckerliWeg({ index: uebrig, nr: effektNr.current });
+  };
+
   /** Schreibt die neue Partie weg und zählt ein Ende genau einmal mit. */
   const uebernehmen = useCallback(
     (neu: Partie) => {
       persist((vorher) => {
         const s = gueltigeStufe(vorher.stufe);
         const alt = partieVon(raetsel, vorher.plaetze?.[s]);
-        const ende = statusVon(raetsel, neu);
-        const statsVorher = vorher.stats ?? LEERE_STATS;
+        const statsVorher = statsVon(vorher.stats);
+        const geradeZuEnde =
+          statusVon(raetsel, alt) === 'laeuft' && statusVon(raetsel, neu) !== 'laeuft';
         return {
           ...vorher,
           stufe: s,
           plaetze: { ...vorher.plaetze, [s]: { raetsel: raetsel.id, partie: neu } },
-          stats:
-            statusVon(raetsel, alt) === 'laeuft' && ende !== 'laeuft'
-              ? merken(statsVorher, ende, neu)
-              : statsVorher,
+          stats: geradeZuEnde ? merken(statsVorher, raetsel, neu) : statsVorher,
         };
       });
     },
@@ -205,6 +288,9 @@ export function Waudoku({ user, onExit }: GameProps) {
 
   const feldTippen = (feld: number) => {
     if (!laeuft) return;
+    setHinweis(null);
+    tippVergessen();
+    aufgebenVergessen();
     const jetzt = performance.now();
     const letzter = letzterTipp.current;
 
@@ -212,7 +298,10 @@ export function Waudoku({ user, onExit }: GameProps) {
       letzterTipp.current = null;
       const zug = hundTippen(raetsel, letzter.vorher, feld);
       if (zug.ergebnis === 'gesetzt') zeigen(feld, 'richtig');
-      if (zug.ergebnis === 'fehler') zeigen(feld, 'falsch');
+      if (zug.ergebnis === 'fehler') {
+        zeigen(feld, 'falsch');
+        if (zug.partie.leben < letzter.vorher.leben) leckerliVerlieren(zug.partie.leben);
+      }
       uebernehmen(zug.partie);
       return;
     }
@@ -223,18 +312,30 @@ export function Waudoku({ user, onExit }: GameProps) {
   };
 
   const tippNehmen = () => {
-    if (!laeuft) return;
-    const zug = tippen(raetsel, partie);
-    if (zug.ergebnis !== 'gesetzt') return;
-    const feld = zug.partie.zellen.findIndex((z, f) => z === HUND && partie.zellen[f] !== HUND);
-    zeigen(feld, 'richtig');
-    uebernehmen(zug.partie);
+    const gekauft = tippKaufen(raetsel, partie);
+    if (!gekauft) return;
+    letzterTipp.current = null;
+    effektNr.current++;
+    setHinweis({ hinweis: gekauft.hinweis, nr: effektNr.current });
+    leckerliVerlieren(gekauft.partie.leben);
+    const h = gekauft.hinweis;
+    if (h.art === 'einzeln' || h.art === 'verraten') zeigen(h.hund, 'richtig');
+    uebernehmen(gekauft.partie);
+  };
+
+  const aufgebenJetzt = () => {
+    letzterTipp.current = null;
+    setHinweis(null);
+    uebernehmen(aufgeben(raetsel, partie));
   };
 
   const wechseln = (ziel: Schwierigkeit, raetselId: number | null) => {
     letzterTipp.current = null;
     setEffekt(null);
+    setHinweis(null);
     setZeigeStats(false);
+    tippVergessen();
+    aufgebenVergessen();
     persist((vorher) => {
       const plaetze = { ...vorher.plaetze };
       if (raetselId !== null) plaetze[ziel] = { raetsel: raetselId, partie: null };
@@ -248,9 +349,8 @@ export function Waudoku({ user, onExit }: GameProps) {
     wechseln(stufe, folge.id);
   };
 
-  const nochmal = () => wechseln(stufe, raetsel.id);
-
   const gesetzt = partie.zellen.filter((z) => z === HUND).length;
+  const bereichName = (b: number) => BEREICH_NAMEN[b] ?? `Nr. ${b + 1}`;
 
   return (
     <div className="game wau">
@@ -273,18 +373,29 @@ export function Waudoku({ user, onExit }: GameProps) {
       </header>
 
       <div className="wau-anzeige">
-        <div className="wau-leben" aria-label={`${partie.leben} von ${LEBEN} Leckerlis übrig`}>
-          {Array.from({ length: LEBEN }, (_, i) => (
-            <span key={i} className="wau-leckerli-platz">
-              <Leckerli voll={i < partie.leben} />
-              {/* Das gerade verlorene Leckerli fällt noch sichtbar herunter. */}
-              {effekt?.art === 'falsch' && i === partie.leben && (
-                <span key={effekt.nr} className="wau-leckerli-weg">
-                  <Leckerli voll />
-                </span>
-              )}
-            </span>
-          ))}
+        <div className="wau-zeile">
+          <div className="wau-leben" aria-label={`${partie.leben} von ${LEBEN} Leckerlis übrig`}>
+            {Array.from({ length: LEBEN }, (_, i) => (
+              <span key={i} className="wau-leckerli-platz">
+                <Leckerli voll={i < partie.leben} />
+                {/* Das gerade verlorene Leckerli fällt noch sichtbar herunter. */}
+                {leckerliWeg?.index === i && (
+                  <span key={leckerliWeg.nr} className="wau-leckerli-weg">
+                    <Leckerli voll />
+                  </span>
+                )}
+              </span>
+            ))}
+          </div>
+          <span
+            className={`wau-wert${zustand === 'laeuft' && partie.leben === 0 ? ' wau-wert-knapp' : ''}`}
+          >
+            {zustand === 'gewonnen'
+              ? `+${punkte(raetsel, partie)} P.`
+              : zustand === 'laeuft'
+                ? `${wert} P.`
+                : '0 P.'}
+          </span>
         </div>
 
         <div className="wau-marken" aria-label={`${gesetzt} von ${n} Hunden gesetzt`}>
@@ -305,17 +416,49 @@ export function Waudoku({ user, onExit }: GameProps) {
 
       <div className="wau-brett">
         <div
-          className={`wau-gitter${zustand === 'gewonnen' ? ' wau-gitter-gewonnen' : ''}${
-            zustand === 'verloren' ? ' wau-gitter-verloren' : ''
-          }`}
+          className={`wau-gitter${zustand === 'gewonnen' ? ' wau-gitter-gewonnen' : ''}`}
           style={{ '--n': n } as CSSProperties}
         >
           {partie.zellen.map((zelle, feld) => {
             const r = zeileVon(feld, n);
             const c = spalteVon(feld, n);
             const hier = effekt?.feld === feld ? effekt : null;
+            const aufgedecktAls = aufdecken.get(feld);
             const klassen = ['wau-feld', raender[feld]];
             if (hier?.art === 'falsch') klassen.push('wau-feld-fehler');
+            if (quelle.has(feld)) klassen.push('wau-feld-quelle');
+
+            let inhalt = null;
+            if (aufgedecktAls !== undefined) {
+              inhalt = (
+                <span
+                  className="wau-hund wau-hund-aufgedeckt"
+                  style={{ '--folge': aufgedecktAls } as CSSProperties}
+                >
+                  <HundKopf voll />
+                </span>
+              );
+            } else if (zelle === HUND) {
+              inhalt = (
+                <span className={`wau-hund${hier?.art === 'richtig' ? ' wau-hund-neu' : ''}`}>
+                  <HundKopf voll />
+                </span>
+              );
+            } else if (zelle === KREUZ) {
+              const neu = hier?.art === 'falsch' || (hinweis && ziele.has(feld));
+              inhalt = (
+                <span
+                  key={neu && hinweis ? `ziel-${hinweis.nr}` : 'kreuz'}
+                  className={`wau-kreuz${
+                    hier?.art === 'falsch' ? ' wau-kreuz-spaet' : neu ? ' wau-kreuz-tipp' : ''
+                  }`}
+                >
+                  ✕
+                </span>
+              );
+            } else if (gesperrt[feld]) {
+              inhalt = <span className="wau-punkt" aria-hidden="true" />;
+            }
 
             return (
               <button
@@ -330,21 +473,14 @@ export function Waudoku({ user, onExit }: GameProps) {
                 onClick={() => feldTippen(feld)}
                 disabled={!laeuft}
                 aria-label={`Zeile ${r + 1}, Spalte ${c + 1}${
-                  zelle === HUND ? ': Hund' : zelle === KREUZ ? ': ausgeschlossen' : ''
+                  zelle === HUND || aufgedecktAls !== undefined
+                    ? ': Hund'
+                    : zelle === KREUZ
+                      ? ': ausgeschlossen'
+                      : ''
                 }`}
               >
-                {zelle === HUND ? (
-                  <span className={`wau-hund${hier?.art === 'richtig' ? ' wau-hund-neu' : ''}`}>
-                    <HundKopf voll />
-                  </span>
-                ) : zelle === KREUZ ? (
-                  <span className={`wau-kreuz${hier?.art === 'falsch' ? ' wau-kreuz-spaet' : ''}`}>
-                    ✕
-                  </span>
-                ) : gesperrt[feld] ? (
-                  <span className="wau-punkt" aria-hidden="true" />
-                ) : null}
-
+                {inhalt}
                 {hier?.art === 'richtig' && <Funken />}
                 {hier?.art === 'falsch' && (
                   <span className="wau-geist" aria-hidden="true">
@@ -360,40 +496,59 @@ export function Waudoku({ user, onExit }: GameProps) {
       <div className="wau-fuss">
         {zustand === 'laeuft' ? (
           <>
-            <p className="hint">Tippen setzt ein ✕ · Doppeltipp setzt einen Hund</p>
-            <div className="wau-leiste">
-              <div className="wau-stufen" role="group" aria-label="Schwierigkeit">
-                {STUFEN.map((s) => (
-                  <button
-                    key={s.id}
-                    className={`wau-stufe${s.id === stufe ? ' wau-stufe-an' : ''}`}
-                    onClick={() => s.id !== stufe && wechseln(s.id, null)}
-                    aria-pressed={s.id === stufe}
-                  >
-                    {s.name}
-                  </button>
-                ))}
+            {hinweis ? (
+              <div className="wau-tipp" role="status" key={hinweis.nr}>
+                <span className="wau-tipp-symbol" aria-hidden="true">
+                  💡
+                </span>
+                <p>{hinweisText(hinweis.hinweis, n, bereichName)}</p>
+                <button
+                  className="wau-tipp-zu"
+                  onClick={() => setHinweis(null)}
+                  aria-label="Tipp schließen"
+                >
+                  ✕
+                </button>
               </div>
+            ) : (
+              <p className="hint">
+                {partie.leben === 0
+                  ? 'Kein Leckerli mehr – der nächste Fehler beendet das Rätsel.'
+                  : 'Tippen setzt ein ✕ · Doppeltipp setzt einen Hund'}
+              </p>
+            )}
+            <div className="wau-stufen" role="group" aria-label="Schwierigkeit">
+              {STUFEN.map((s) => (
+                <button
+                  key={s.id}
+                  className={`wau-stufe${s.id === stufe ? ' wau-stufe-an' : ''}`}
+                  onClick={() => s.id !== stufe && wechseln(s.id, null)}
+                  aria-pressed={s.id === stufe}
+                >
+                  {s.name}
+                </button>
+              ))}
+            </div>
+            <div className="wau-leiste">
               <button
-                className="button button-ghost"
-                onClick={tippNehmen}
-                disabled={!laeuft || partie.tipps >= TIPPS}
+                className={`button button-ghost${tippFrage ? ' button-an' : ''}`}
+                onClick={() => tippDruecken(tippNehmen)}
+                disabled={!laeuft || partie.leben < 1}
               >
-                Tipp ({TIPPS - partie.tipps})
+                {tippFrage ? 'Für 1 🦴 – sicher?' : '💡 Tipp · 1 🦴'}
+              </button>
+              <button
+                className={`button ${aufgebenFrage ? 'button-warnung' : 'button-ghost'}`}
+                onClick={() => aufgebenDruecken(aufgebenJetzt)}
+                disabled={!laeuft}
+              >
+                {aufgebenFrage ? 'Wirklich aufgeben?' : 'Aufgeben'}
               </button>
             </div>
           </>
         ) : (
           <div className="wau-leiste">
-            {zustand === 'verloren' && (
-              <button className="button" onClick={nochmal}>
-                Nochmal versuchen
-              </button>
-            )}
-            <button
-              className={`button${zustand === 'verloren' ? ' button-ghost' : ''}`}
-              onClick={naechstes}
-            >
+            <button className="button" onClick={naechstes}>
               Nächstes Rätsel
             </button>
           </div>
@@ -407,28 +562,22 @@ export function Waudoku({ user, onExit }: GameProps) {
       {zustand !== 'laeuft' && blattBereit && !blattZu && (
         <div className="sheet-backdrop">
           <div className="sheet wau-ende">
-            <FreudenHund traurig={zustand === 'verloren'} />
+            <FreudenHund traurig={zustand !== 'gewonnen'} />
+            <h2>{ueberschrift(zustand)}</h2>
             {zustand === 'gewonnen' ? (
               <>
-                <h2>Wuff! Geschafft!</h2>
+                <p className="wau-punkte-gross">+{punkte(raetsel, partie)} Punkte</p>
                 <p className="muted">{lob(partie)}</p>
               </>
             ) : (
-              <>
-                <h2>Alle Leckerlis weg</h2>
-                <p className="muted">Der Hund wartet – versuch es gleich noch einmal.</p>
-              </>
+              <p className="muted">
+                {zustand === 'verloren'
+                  ? 'Ein Fehler zu viel. Die Lösung liegt jetzt auf dem Brett – diesmal gibt es keine Punkte.'
+                  : 'Die Lösung liegt jetzt auf dem Brett – diesmal gibt es keine Punkte.'}
+              </p>
             )}
             <div className="sheet-actions">
-              {zustand === 'verloren' && (
-                <button className="button" onClick={nochmal}>
-                  Nochmal versuchen
-                </button>
-              )}
-              <button
-                className={`button${zustand === 'verloren' ? ' button-ghost' : ''}`}
-                onClick={naechstes}
-              >
+              <button className="button" onClick={naechstes}>
                 Nächstes Rätsel
               </button>
               <button className="button button-ghost" onClick={() => setBlattZu(true)}>
@@ -453,10 +602,20 @@ export function Waudoku({ user, onExit }: GameProps) {
   );
 }
 
+function ueberschrift(zustand: Status): string {
+  if (zustand === 'gewonnen') return 'Wuff! Geschafft!';
+  if (zustand === 'verloren') return 'Alle Leckerlis weg';
+  return 'Aufgegeben';
+}
+
 function lob(partie: Partie): string {
-  if (partie.tipps > 0) return 'Mit ein bisschen Hilfe – alle Hunde sitzen.';
   if (partie.leben === LEBEN) return 'Ohne einen einzigen Fehler. Braver Hund!';
-  const rest = partie.leben === 1 ? 'einem Leckerli' : `${partie.leben} Leckerlis`;
+  const rest =
+    partie.leben === 0
+      ? 'keinem Leckerli'
+      : partie.leben === 1
+        ? 'einem Leckerli'
+        : `${partie.leben} Leckerlis`;
   return `Mit ${rest} übrig gelöst.`;
 }
 
@@ -602,12 +761,14 @@ function StatsSheet({ stats, onClose }: { stats: WaudokuStats; onClose: () => vo
       <div className="sheet" onClick={(event) => event.stopPropagation()}>
         <h2>Statistik</h2>
         <div className="stat-row">
-          <Stat label="Gespielt" value={stats.gespielt} />
+          <Stat label="Punkte" value={stats.punkte} />
           <Stat label="Gelöst" value={`${quote}%`} />
           <Stat label="Fehlerfrei" value={stats.makellos} />
           <Stat label="Serie" value={stats.serie} />
         </div>
-        <p className="hint">Beste Serie: {stats.besteSerie}</p>
+        <p className="hint">
+          {stats.gespielt} gespielt · beste Serie {stats.besteSerie}
+        </p>
         <div className="sheet-actions">
           <button className="button" onClick={onClose}>
             Weiterspielen
@@ -645,12 +806,36 @@ function Regeln() {
       <ul>
         <li>Einmal tippen setzt ein ✕ für „hier sicher nicht“ – nochmal tippen nimmt es weg.</li>
         <li>Doppelt tippen setzt einen Hund, doppelt tippen auf einen Hund nimmt ihn wieder weg.</li>
-        <li>
-          Ein Hund an falscher Stelle kostet ein Leckerli 🦴, und das Feld bekommt ein ✕. Sind alle
-          drei weg, ist das Rätsel verloren.
-        </li>
         <li>Punkte zeigen Felder, die durch gesetzte Hunde ohnehin ausscheiden.</li>
         <li>Die Köpfe oben zeigen, welcher Bereich schon seinen Hund hat.</li>
+      </ul>
+
+      <h3>Leckerlis und Punkte</h3>
+      <ul>
+        <li>
+          Ein gelöstes Rätsel bringt {PUNKTE.leicht} Punkte auf Leicht, {PUNKTE.mittel} auf Mittel
+          und {PUNKTE.schwer} auf Schwer. Für die Bestenliste wird alles zusammengezählt.
+        </li>
+        <li>
+          Du hast drei Leckerlis 🦴. Jedes verlorene kostet ein Viertel der Punkte – auf Leicht
+          also {abzugJeLeben('leicht')}.
+        </li>
+        <li>
+          Ein Hund an falscher Stelle kostet ein Leckerli, das Feld bekommt ein ✕. Ohne Leckerli
+          darfst du weiterspielen, aber der nächste Fehler beendet das Rätsel ohne Punkte.
+        </li>
+        <li>Aufgeben geht jederzeit, bringt aber ebenfalls keine Punkte.</li>
+        <li>Endet ein Rätsel ohne Sieg, tauchen die fehlenden Hunde einer nach dem anderen auf.</li>
+      </ul>
+
+      <h3>Tipps</h3>
+      <ul>
+        <li>
+          Ein Tipp kostet ein Leckerli. Er zeigt den nächsten einfachen Schluss, erklärt ihn und
+          trägt ihn gleich ein – meist ein paar ✕, manchmal einen Hund.
+        </li>
+        <li>Die Felder, aus denen der Schluss folgt, leuchten auf dem Brett.</li>
+        <li>Steht irgendwo ein ✕ auf einem Hundefeld, nimmt der Tipp es zuerst weg.</li>
       </ul>
 
       <h3>Für den Anfang</h3>
@@ -660,11 +845,13 @@ function Regeln() {
           Liegt ein Bereich ganz in einer Zeile, gehört deren Hund ihm – der Rest der Zeile bekommt
           ein ✕.
         </li>
+        <li>
+          Würde ein Hund auf einem Feld einen ganzen Bereich zusperren, kann er dort nicht sitzen.
+        </li>
       </ul>
 
       <p className="muted">
-        Ein Tipp pro Rätsel setzt einen Hund für dich. Leicht, Mittel und Schwer merken sich jeweils
-        ihr eigenes Rätsel.
+        Leicht, Mittel und Schwer merken sich jeweils ihr eigenes Rätsel.
       </p>
     </>
   );

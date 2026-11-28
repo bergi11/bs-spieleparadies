@@ -12,18 +12,26 @@ import {
   HUND,
   KREUZ,
   LEBEN,
+  PUNKTE,
+  aufgeben,
+  aufgedeckt,
   bereicheZusammenhaengend,
   blockiert,
+  hinweisText,
+  hinweisZiele,
   hundTippen,
   kreuzTippen,
   loese,
   loesungsFelder,
   nachbarn,
+  naechsterHinweis,
   neuePartie,
   partieLaden,
+  punkte,
   status,
-  tippen,
+  tippKaufen,
   zaehleLoesungen,
+  type Zelle,
   type Daten,
   type Partie,
   type Raetsel,
@@ -205,11 +213,111 @@ pruefe(
 
 partie = neuePartie(probe);
 for (let i = 0; i < LEBEN; i++) partie = hundTippen(probe, partie, falsch[i]).partie;
-pruefe('Ohne Leben ist die Partie verloren', status(probe, partie), 'verloren');
+pruefe('Ohne Leckerli geht es noch weiter', status(probe, partie), 'laeuft');
+partie = hundTippen(probe, partie, falsch[LEBEN]).partie;
+pruefe('Der Fehler danach beendet das Rätsel', status(probe, partie), 'verloren');
+pruefe('Verloren bringt keine Punkte', punkte(probe, partie), 0);
+pruefe('Verloren deckt alle Hunde auf', aufgedeckt(probe, partie), richtig);
 
-partie = tippen(probe, neuePartie(probe)).partie;
-pruefe('Ein Tipp setzt den ersten fehlenden Hund', partie.zellen[richtig[0]], HUND);
-pruefe('Mehr Tipps als erlaubt gibt es nicht', tippen(probe, partie).ergebnis, 'nichts');
+// ------------------------------------------------------- Punkte
+
+partie = neuePartie(probe);
+for (const f of richtig) partie = hundTippen(probe, partie, f).partie;
+pruefe('Fehlerfrei gibt die volle Punktzahl', punkte(probe, partie), PUNKTE[probe.schwierigkeit]);
+
+partie = hundTippen(probe, neuePartie(probe), falsch[0]).partie;
+for (const f of richtig) partie = hundTippen(probe, partie, f).partie;
+pruefe(
+  'Ein Fehler kostet ein Viertel',
+  punkte(probe, partie),
+  (PUNKTE[probe.schwierigkeit] * 3) / 4,
+);
+
+const schwer = DATEN.raetsel.find((r) => r.schwierigkeit === 'schwer')!;
+pruefe('Schwer ist mehr wert als leicht', PUNKTE.schwer > PUNKTE.mittel && PUNKTE.mittel > PUNKTE.leicht, true);
+
+partie = hundTippen(probe, neuePartie(probe), richtig[0]).partie;
+partie = aufgeben(probe, partie);
+pruefe('Aufgeben beendet das Rätsel', status(probe, partie), 'aufgegeben');
+pruefe('Aufgeben bringt keine Punkte', punkte(probe, partie), 0);
+pruefe('Aufgedeckt werden nur die fehlenden Hunde', aufgedeckt(probe, partie), richtig.slice(1));
+
+// ------------------------------------------------------- Tipps
+
+partie = tippKaufen(probe, neuePartie(probe))!.partie;
+pruefe('Ein Tipp kostet ein Leckerli', partie.leben, LEBEN - 1);
+pruefe(
+  'Ohne Leckerli gibt es keinen Tipp',
+  tippKaufen(probe, { ...neuePartie(probe), leben: 0 }),
+  null,
+);
+
+{
+  const zellen: Zelle[] = neuePartie(probe).zellen;
+  zellen[richtig[1]] = KREUZ;
+  const h = naechsterHinweis(probe, zellen);
+  pruefe('Ein ✕ auf einem Hundefeld wird zuerst gemeldet', [h.art, hinweisZiele(h)], [
+    'falschesKreuz',
+    [richtig[1]],
+  ]);
+}
+
+/**
+ * Tipp für Tipp vom leeren Brett bis zur Lösung: Jeder muss etwas bewegen,
+ * darf nie ein Lösungsfeld streichen und muss ohne den Notnagel auskommen.
+ * Leckerlis spielen hier keine Rolle – es geht um die Schlüsse selbst.
+ */
+const tippFehler: string[] = [];
+const tippStufen = new Map<string, number>();
+const name = (b: number) => `B${b + 1}`;
+
+for (const r of DATEN.raetsel) {
+  const loesung = new Set(loesungsFelder(r));
+  const zellen: Zelle[] = neuePartie(r).zellen;
+  for (let runde = 0; zellen.filter((z) => z === HUND).length < r.n; runde++) {
+    if (runde > r.n * r.n) {
+      tippFehler.push(`${r.id}: kein Ende`);
+      break;
+    }
+    const h = naechsterHinweis(r, zellen);
+    const text = hinweisText(h, r.n, name);
+    tippStufen.set(h.art, (tippStufen.get(h.art) ?? 0) + 1);
+    if (h.art === 'verraten' || h.art === 'falschesKreuz') {
+      tippFehler.push(`${r.id}: ${h.art}`);
+      break;
+    }
+    if (!text || text.includes('undefined')) tippFehler.push(`${r.id}: Text "${text}"`);
+    const ziele = hinweisZiele(h);
+    if (ziele.length === 0) tippFehler.push(`${r.id}: Tipp ohne Wirkung`);
+    if (h.art === 'einzeln') {
+      if (!loesung.has(h.hund)) tippFehler.push(`${r.id}: falscher Hund`);
+      zellen[h.hund] = HUND;
+    } else {
+      if (ziele.some((f) => loesung.has(f))) tippFehler.push(`${r.id}: Lösungsfeld gestrichen`);
+      if (ziele.some((f) => zellen[f] !== 0)) tippFehler.push(`${r.id}: schon belegtes Feld`);
+      for (const f of ziele) zellen[f] = KREUZ;
+    }
+  }
+}
+pruefe('Tipps allein führen jedes Rätsel sauber zur Lösung', tippFehler.slice(0, 5), []);
+console.log(
+  '        Tipparten:',
+  [...tippStufen.entries()].map(([art, anzahl]) => `${art} ${anzahl}`).join(', '),
+);
+
+// Ein paar Erklärungen zum Anschauen.
+for (const r of [DATEN.raetsel[40], schwer]) {
+  const zellen: Zelle[] = neuePartie(r).zellen;
+  for (let i = 0; i < 40; i++) {
+    const h = naechsterHinweis(r, zellen);
+    if (h.art !== 'einzeln' && h.art !== 'verraten' && h.art !== 'falschesKreuz') {
+      if (h.art === 'fegtLeer' || h.stufe === 3 || i > 30) console.log('        »' + hinweisText(h, r.n, name) + '«');
+      for (const f of h.weg) zellen[f] = KREUZ;
+    } else if (h.art === 'einzeln') zellen[h.hund] = HUND;
+    else break;
+    if (zellen.filter((z) => z === HUND).length === r.n) break;
+  }
+}
 
 // ------------------------------------------------------- Laden
 
@@ -223,6 +331,14 @@ const geladen = partieLaden(probe, { ...geschummelt, leben: 99 });
 pruefe('Ein falscher Hund im Stand wird nicht übernommen', geladen.zellen[falsch[0]], 0);
 pruefe('Ein richtiger Hund im Stand bleibt', geladen.zellen[richtig[0]], HUND);
 pruefe('Leben werden auf das Erlaubte begrenzt', geladen.leben, LEBEN);
+
+const alt = { zellen: neuePartie(probe).zellen, leben: 0, tipps: 0 };
+pruefe('Ein alter Stand ohne Leckerli bleibt verloren', status(probe, partieLaden(probe, alt)), 'verloren');
+pruefe(
+  'Ein neuer Stand ohne Leckerli läuft weiter',
+  status(probe, partieLaden(probe, { ...alt, ende: null })),
+  'laeuft',
+);
 
 // ------------------------------------------------------------------ Fazit
 
