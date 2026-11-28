@@ -126,8 +126,10 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     bringen eine Bombe (räumt 3x3).
   - Waudoku – nach dem Vorbild von Meowdoku, mit Hunden: je Zeile, Spalte
     und farbigem Bereich genau ein Hund, keine zwei berühren sich (auch nicht
-    über Eck). Tippen setzt ein ✕, Doppeltipp einen Hund. Die ✕ rund um
-    einen gesetzten Hund trägt der Spieler selbst ein, nicht das Spiel. Drei Leckerlis;
+    über Eck). Tippen setzt ein ✕, ein Doppeltipp merkt einen Hund nur vor –
+    gesetzt wird er erst mit dem Knopf unter dem Brett, weil man sich mit dem
+    Daumen sonst zu leicht vertippt. Felder, die ein Hund sperrt, zeigt das
+    Spiel als blasses ✕; sie werden abgeleitet, nicht gespeichert. Drei Leckerlis;
     jeder Fehler und jeder Tipp kostet eins und ein Viertel der Punkte
     (100/200/400 je Schwierigkeit, aufsummiert für die Bestenliste). Erst ein
     Fehler ohne Leckerli beendet das Rätsel – dann, wie beim Aufgeben, ohne

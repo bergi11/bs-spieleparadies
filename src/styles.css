@@ -3072,7 +3072,7 @@ h3 {
   width: min(100%, 30rem);
   aspect-ratio: 1;
   max-height: 100%;
-  border: 3px solid var(--wau-rand);
+  border: 2px solid var(--wau-rand);
   border-radius: 14px;
   overflow: hidden;
   background: var(--wau-rand);
@@ -3102,26 +3102,26 @@ h3 {
 
 /* Bereichsgrenzen sind dick und dunkel – an ihnen liest man das Rätsel ab. */
 .wau-rand-o {
-  border-top: 3px solid var(--wau-rand);
+  border-top: 2px solid var(--wau-rand);
 }
 
 .wau-rand-u {
-  border-bottom: 3px solid var(--wau-rand);
+  border-bottom: 2px solid var(--wau-rand);
 }
 
 .wau-rand-l {
-  border-left: 3px solid var(--wau-rand);
+  border-left: 2px solid var(--wau-rand);
 }
 
 .wau-rand-r {
-  border-right: 3px solid var(--wau-rand);
+  border-right: 2px solid var(--wau-rand);
 }
 
 .wau-hund,
 .wau-geist {
   display: block;
-  width: 82%;
-  height: 82%;
+  width: 94%;
+  height: 94%;
   pointer-events: none;
 }
 
@@ -3130,7 +3130,7 @@ h3 {
 }
 
 .wau-kreuz {
-  font-size: calc(48cqi / var(--n));
+  font-size: calc(72cqi / var(--n));
   font-weight: 800;
   line-height: 1;
   color: rgb(0 0 0 / 0.5);
@@ -3334,6 +3334,70 @@ h3 {
   to {
     opacity: 1;
   }
+}
+
+/* Vom Spiel gezogen, weil ein Hund das Feld sperrt – blasser als die eigenen. */
+.wau-kreuz-auto {
+  color: rgb(0 0 0 / 0.22);
+}
+
+/* --- Vormerkung per Doppeltipp: Der Hund steht halb durchsichtig im Feld
+   und wartet auf „Hund setzen“. --- */
+
+.wau-feld-vorgemerkt::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 3px #fff;
+  pointer-events: none;
+}
+
+.wau-hund-vorgemerkt {
+  opacity: 0.55;
+  animation: wau-warten 0.9s ease-in-out infinite alternate;
+}
+
+.wau-hund-wackelt {
+  animation: wau-wackeln 0.5s ease-in-out infinite;
+}
+
+@keyframes wau-warten {
+  from {
+    transform: scale(0.85);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes wau-wackeln {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-8deg);
+  }
+  75% {
+    transform: rotate(8deg);
+  }
+}
+
+.wau-bestaetigen {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 30rem;
+  animation: rise 0.2s ease;
+}
+
+.wau-bestaetigen .button {
+  min-height: 3.25rem;
+}
+
+.wau-bestaetigen-ja {
+  flex: 1;
+  font-size: 1.05rem;
 }
 
 .wau-kreuz-tipp {
@@ -3680,6 +3744,8 @@ h3 {
   .wau-herzen span,
   .wau-hund-aufgedeckt,
   .wau-kreuz-tipp,
+  .wau-hund-vorgemerkt,
+  .wau-hund-wackelt,
   .wau-feld-quelle::before {
     animation: none;
   }

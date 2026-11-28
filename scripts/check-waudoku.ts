@@ -281,14 +281,14 @@ pruefe(
   const zellen: Zelle[] = neuePartie(probe).zellen;
   zellen[richtig[0]] = HUND;
   const h = naechsterHinweis(probe, zellen);
-  pruefe('Fehlen die ✕ rund um einen Hund, sagt der Tipp das zuerst', h.art, 'gesperrt');
+  // Was ein Hund sperrt, zeigt das Brett selbst – dafür gibt es keinen Tipp.
   pruefe(
-    '… und kreuzt dabei auch die Nachbarn an',
-    nachbarn(richtig[0], probe.n).every((f) => hinweisZiele(h).includes(f)),
-    true,
+    'Ein Tipp streicht nie, was ein Hund schon sperrt',
+    hinweisZiele(h).some((f) => blockiert(probe, zellen)[f]),
+    false,
   );
   pruefe(
-    'Ein Hund setzt selbst keine ✕',
+    'Gesperrte Felder stehen nicht im Spielstand, sie werden abgeleitet',
     hundTippen(probe, neuePartie(probe), richtig[0]).partie.zellen.filter((z) => z === KREUZ),
     [],
   );

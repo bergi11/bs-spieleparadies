@@ -10,6 +10,7 @@ import {
   abzugJeLeben,
   aufgeben,
   aufgedeckt,
+  blockiert,
   hinweisText,
   hinweisZiele,
   hundTippen,
@@ -180,6 +181,8 @@ export function Waudoku({ user, onExit }: GameProps) {
   const [effekt, setEffekt] = useState<Effekt | null>(null);
   const [leckerliWeg, setLeckerliWeg] = useState<{ index: number; nr: number } | null>(null);
   const [hinweis, setHinweis] = useState<{ hinweis: Hinweis; nr: number } | null>(null);
+  /** Ein Feld, auf das per Doppeltipp ein Hund soll – er sitzt erst nach Bestätigung. */
+  const [vorgemerkt, setVorgemerkt] = useState<number | null>(null);
   const [tippFrage, tippDruecken, tippVergessen] = useRueckfrage();
   const [aufgebenFrage, aufgebenDruecken, aufgebenVergessen] = useRueckfrage();
 
@@ -223,6 +226,8 @@ export function Waudoku({ user, onExit }: GameProps) {
       }),
     [bereiche, n],
   );
+
+  const gesperrt = useMemo(() => blockiert(raetsel, partie.zellen), [raetsel, partie.zellen]);
 
   const quelle = useMemo(() => new Set(hinweis?.hinweis.quelle ?? []), [hinweis]);
   const ziele = useMemo(() => new Set(hinweis ? hinweisZiele(hinweis.hinweis) : []), [hinweis]);
@@ -278,9 +283,13 @@ export function Waudoku({ user, onExit }: GameProps) {
   );
 
   /**
-   * Einfacher Tipp setzt oder nimmt ein ✕, Doppeltipp setzt oder nimmt einen
-   * Hund. Der erste Tipp wirkt sofort – sonst fühlte sich jedes ✕ verzögert
-   * an. Kommt der zweite, wird der erste zurückgenommen und der Hund gesetzt.
+   * Einfacher Tipp setzt oder nimmt ein ✕. Ein Doppeltipp merkt das Feld nur
+   * vor – gesetzt oder entfernt wird der Hund erst mit dem Knopf darunter.
+   * Ein Hund kann ein Leckerli kosten, und mit dem Daumen nebenbei gerät ein
+   * Doppeltipp zu leicht aufs falsche Feld.
+   *
+   * Der erste Tipp wirkt sofort – sonst fühlte sich jedes ✕ verzögert an.
+   * Wird er zum Doppeltipp, wird er zurückgenommen.
    */
   const letzterTipp = useRef<{ feld: number; zeit: number; vorher: Partie } | null>(null);
 
@@ -289,27 +298,48 @@ export function Waudoku({ user, onExit }: GameProps) {
     setHinweis(null);
     tippVergessen();
     aufgebenVergessen();
+
+    // Steht eine Vormerkung, hebt jeder Tipp aufs Brett sie nur auf. So kann
+    // ein Fehlgriff beim Wegtippen nichts anderes anrichten.
+    if (vorgemerkt !== null) {
+      setVorgemerkt(null);
+      letzterTipp.current = null;
+      return;
+    }
+
     const jetzt = performance.now();
     const letzter = letzterTipp.current;
 
     if (letzter && letzter.feld === feld && jetzt - letzter.zeit < DOPPELTIPP_MS) {
       letzterTipp.current = null;
-      const zug = hundTippen(raetsel, letzter.vorher, feld);
-      if (zug.ergebnis === 'gesetzt') zeigen(feld, 'richtig');
-      if (zug.ergebnis === 'fehler') {
-        zeigen(feld, 'falsch');
-        if (zug.partie.leben < letzter.vorher.leben) leckerliVerlieren(zug.partie.leben);
-      }
-      uebernehmen(zug.partie);
+      if (letzter.vorher !== partie) uebernehmen(letzter.vorher);
+      setVorgemerkt(feld);
       return;
     }
 
     letzterTipp.current = { feld, zeit: jetzt, vorher: partie };
+    // Auf einem Hund oder einem Feld, das ein Hund ohnehin sperrt, hätte ein
+    // ✕ keine Wirkung.
+    if (gesperrt[feld]) return;
     const zug = kreuzTippen(raetsel, partie, feld);
     if (zug.ergebnis !== 'nichts') uebernehmen(zug.partie);
   };
 
+  const hundBestaetigen = () => {
+    if (vorgemerkt === null || !laeuft) return;
+    const feld = vorgemerkt;
+    setVorgemerkt(null);
+    const zug = hundTippen(raetsel, partie, feld);
+    if (zug.ergebnis === 'gesetzt') zeigen(feld, 'richtig');
+    if (zug.ergebnis === 'fehler') {
+      zeigen(feld, 'falsch');
+      if (zug.partie.leben < partie.leben) leckerliVerlieren(zug.partie.leben);
+    }
+    uebernehmen(zug.partie);
+  };
+
   const tippNehmen = () => {
+    setVorgemerkt(null);
     const gekauft = tippKaufen(raetsel, partie);
     if (!gekauft) return;
     letzterTipp.current = null;
@@ -323,12 +353,14 @@ export function Waudoku({ user, onExit }: GameProps) {
 
   const aufgebenJetzt = () => {
     letzterTipp.current = null;
+    setVorgemerkt(null);
     setHinweis(null);
     uebernehmen(aufgeben(raetsel, partie));
   };
 
   const wechseln = (ziel: Schwierigkeit, raetselId: number | null) => {
     letzterTipp.current = null;
+    setVorgemerkt(null);
     setEffekt(null);
     setHinweis(null);
     setZeigeStats(false);
@@ -425,6 +457,7 @@ export function Waudoku({ user, onExit }: GameProps) {
             const klassen = ['wau-feld', raender[feld]];
             if (hier?.art === 'falsch') klassen.push('wau-feld-fehler');
             if (quelle.has(feld)) klassen.push('wau-feld-quelle');
+            if (vorgemerkt === feld) klassen.push('wau-feld-vorgemerkt');
 
             let inhalt = null;
             if (aufgedecktAls !== undefined) {
@@ -437,8 +470,16 @@ export function Waudoku({ user, onExit }: GameProps) {
                 </span>
               );
             } else if (zelle === HUND) {
+              const klasse =
+                vorgemerkt === feld ? ' wau-hund-wackelt' : hier?.art === 'richtig' ? ' wau-hund-neu' : '';
               inhalt = (
-                <span className={`wau-hund${hier?.art === 'richtig' ? ' wau-hund-neu' : ''}`}>
+                <span className={`wau-hund${klasse}`}>
+                  <HundKopf voll />
+                </span>
+              );
+            } else if (vorgemerkt === feld) {
+              inhalt = (
+                <span className="wau-hund wau-hund-vorgemerkt">
                   <HundKopf voll />
                 </span>
               );
@@ -454,6 +495,10 @@ export function Waudoku({ user, onExit }: GameProps) {
                   ✕
                 </span>
               );
+            } else if (gesperrt[feld]) {
+              // Gesperrt durch einen Hund: ein ✕, das das Spiel selbst zieht.
+              // Es ist blasser, damit man es von den eigenen unterscheidet.
+              inhalt = <span className="wau-kreuz wau-kreuz-auto">✕</span>;
             }
 
             return (
@@ -471,7 +516,7 @@ export function Waudoku({ user, onExit }: GameProps) {
                 aria-label={`Zeile ${r + 1}, Spalte ${c + 1}${
                   zelle === HUND || aufgedecktAls !== undefined
                     ? ': Hund'
-                    : zelle === KREUZ
+                    : zelle === KREUZ || gesperrt[feld]
                       ? ': ausgeschlossen'
                       : ''
                 }`}
@@ -492,7 +537,18 @@ export function Waudoku({ user, onExit }: GameProps) {
       <div className="wau-fuss">
         {zustand === 'laeuft' ? (
           <>
-            {hinweis ? (
+            {vorgemerkt !== null ? (
+              <div className="wau-bestaetigen" role="group" aria-label="Hund bestätigen">
+                <button className="button button-ghost" onClick={() => setVorgemerkt(null)}>
+                  Abbrechen
+                </button>
+                <button className="button wau-bestaetigen-ja" onClick={hundBestaetigen}>
+                  {partie.zellen[vorgemerkt] === HUND
+                    ? 'Hund entfernen'
+                    : `🐶 Hund setzen · Z${zeileVon(vorgemerkt, n) + 1} S${spalteVon(vorgemerkt, n) + 1}`}
+                </button>
+              </div>
+            ) : hinweis ? (
               <div className="wau-tipp" role="status" key={hinweis.nr}>
                 <span className="wau-tipp-symbol" aria-hidden="true">
                   💡
@@ -510,7 +566,7 @@ export function Waudoku({ user, onExit }: GameProps) {
               <p className="hint">
                 {partie.leben === 0
                   ? 'Kein Leckerli mehr – der nächste Fehler beendet das Rätsel.'
-                  : 'Tippen setzt ein ✕ · Doppeltipp setzt einen Hund'}
+                  : 'Tippen setzt ein ✕ · Doppeltipp merkt einen Hund vor'}
               </p>
             )}
             <div className="wau-stufen" role="group" aria-label="Schwierigkeit">
@@ -801,10 +857,14 @@ function Regeln() {
       <h3>Bedienung</h3>
       <ul>
         <li>Einmal tippen setzt ein ✕ für „hier sicher nicht“ – nochmal tippen nimmt es weg.</li>
-        <li>Doppelt tippen setzt einen Hund, doppelt tippen auf einen Hund nimmt ihn wieder weg.</li>
+        <li>
+          Doppelt tippen merkt einen Hund vor. Gesetzt wird er erst mit „Hund setzen“ unter dem
+          Brett – ein Tipp aufs Brett oder „Abbrechen“ verwirft die Vormerkung. Genauso nimmst du
+          einen Hund wieder weg.
+        </li>
         <li>
           Ein Hund sperrt seine Zeile, seine Spalte, seinen Bereich und die acht Felder rundherum.
-          Die ✕ dafür setzt du selbst – das Spiel trägt sie nicht ein.
+          Diese Felder bekommen automatisch ein blasses ✕.
         </li>
         <li>Die Köpfe oben zeigen, welcher Bereich schon seinen Hund hat.</li>
       </ul>
@@ -835,7 +895,6 @@ function Regeln() {
         </li>
         <li>Die Felder, aus denen der Schluss folgt, leuchten auf dem Brett.</li>
         <li>Steht irgendwo ein ✕ auf einem Hundefeld, nimmt der Tipp es zuerst weg.</li>
-        <li>Fehlen rund um einen Hund noch ✕, trägt der Tipp sie als Nächstes ein.</li>
       </ul>
 
       <h3>Für den Anfang</h3>

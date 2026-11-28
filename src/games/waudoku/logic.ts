@@ -668,17 +668,14 @@ export type Hinweis =
   /** Ein ✕ steht dort, wo ein Hund hingehört. Ohne diese Korrektur führte
    *  jeder weitere Schluss in die Irre. */
   | { art: 'falschesKreuz'; stufe: 0; feld: number; quelle: number[] }
-  /** Ein gesetzter Hund sperrt Felder, die noch kein ✕ tragen. Das ✕ setzt
-   *  der Spieler selbst – vergisst er es, ist das der einfachste Tipp. */
-  | { art: 'gesperrt'; stufe: 0; hund: number; weg: number[]; quelle: number[] }
   /** Notnagel, falls die Kniffe nichts finden. Sollte nie vorkommen. */
   | { art: 'verraten'; stufe: 0; hund: number; quelle: number[] };
 
 /**
  * Der nächste Schluss vom Stand des Spielers aus – der einfachste, den der
- * Solver kennt. Als bekannt gilt, was auf dem Brett zu sehen ist: Hunde und
- * die ✕ des Spielers. Was ein Hund sperrt, muss der Spieler selbst
- * ankreuzen – fehlt dort ein ✕, sagt der Tipp zuerst das.
+ * Solver kennt. Als bekannt gilt, was auf dem Brett zu sehen ist: Hunde, die
+ * von ihnen gesperrten Felder (das Spiel kreuzt sie selbst an) und die ✕ des
+ * Spielers.
  */
 export function naechsterHinweis(raetsel: Raetsel, zellen: Zelle[]): Hinweis {
   const { n, bereiche } = raetsel;
@@ -686,12 +683,6 @@ export function naechsterHinweis(raetsel: Raetsel, zellen: Zelle[]): Hinweis {
 
   const falsch = loesung.find((feld) => zellen[feld] === KREUZ);
   if (falsch !== undefined) return { art: 'falschesKreuz', stufe: 0, feld: falsch, quelle: [falsch] };
-
-  for (const hund of loesung) {
-    if (zellen[hund] !== HUND) continue;
-    const weg = gesperrtDurch(hund, n, bereiche).filter((f) => zellen[f] === LEER);
-    if (weg.length > 0) return { art: 'gesperrt', stufe: 0, hund, weg, quelle: [hund] };
-  }
 
   const lage = lageVon(n, bereiche);
   zellen.forEach((z, feld) => z === HUND && hundSetzen(lage, feld));
@@ -778,12 +769,6 @@ export function hinweisText(hinweis: Hinweis, n: number, bereichName: (b: number
       return (
         `Das ✕ in ${ort(hinweis.feld)} war voreilig – dieses Feld lässt sich nicht ` +
         'ausschließen. Es ist wieder frei.'
-      );
-
-    case 'gesperrt':
-      return (
-        `Der Hund in ${ort(hinweis.hund)} sperrt seine Zeile, seine Spalte, seinen Bereich ` +
-        'und alle acht Nachbarfelder. Dort fehlten noch ✕ – jetzt sind sie gesetzt.'
       );
 
     case 'annahme': {
