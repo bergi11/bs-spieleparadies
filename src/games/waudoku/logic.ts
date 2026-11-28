@@ -124,7 +124,30 @@ export type Schritt =
       quelle: number[];
     }
   /** Stufe 2: Ein Hund auf `weg` würde jedes freie Feld von `ziel` sperren. */
-  | { art: 'fegtLeer'; stufe: 2; ziel: Einheit; weg: number[]; quelle: number[] };
+  | { art: 'fegtLeer'; stufe: 2; ziel: Einheit; weg: number[]; quelle: number[] }
+  /**
+   * Stufe 4: Ein Hund auf `feld` zöge über eine kurze Kette erzwungener Hunde
+   * (`kette`, je mit der Einheit, die ihn erzwingt) eine Einheit leer.
+   */
+  | {
+      art: 'annahme';
+      stufe: 4;
+      feld: number;
+      kette: { hund: number; einheit: Einheit }[];
+      leer: Einheit;
+      weg: number[];
+      quelle: number[];
+    };
+
+/** Was der Solver höchstens einsetzen darf. */
+export type Stufe = 1 | 2 | 3 | 4;
+
+/**
+ * So viele erzwungene Hunde darf eine Annahme nach sich ziehen, bis der
+ * Widerspruch da ist. Länger kann man im Kopf kaum noch nachhalten – dann
+ * wäre es Probieren, nicht Schließen.
+ */
+const KETTE_MAX = 3;
 
 /** Was der Solver über ein Gitter weiß, während er daran arbeitet. */
 interface Lage {
@@ -164,6 +187,10 @@ function hundSetzen(lage: Lage, feld: number) {
 function anwenden(lage: Lage, schritt: Schritt) {
   if (schritt.art === 'einzeln') hundSetzen(lage, schritt.hund);
   else for (const f of schritt.weg) lage.frei[f] = false;
+}
+
+function kopieVon(lage: Lage): Lage {
+  return { ...lage, frei: [...lage.frei], hund: [...lage.hund] };
 }
 
 /** Bereiche zuerst: Sie sind auf dem Brett am auffälligsten. */
@@ -259,10 +286,61 @@ function vorausschauen(lage: Lage): Schritt | null {
 }
 
 /**
+ * Stufe 4: Was folgt, wenn auf `feld` ein Hund säße? Es werden nur Einzelne
+ * nachgezogen, und das höchstens `KETTE_MAX`-mal. Hat dann eine Einheit keinen
+ * Platz mehr, kann auf `feld` kein Hund sitzen.
+ */
+function annehmen(lage: Lage, feld: number): Schritt | null {
+  const probe = kopieVon(lage);
+  hundSetzen(probe, feld);
+  const kette: { hund: number; einheit: Einheit }[] = [];
+
+  for (;;) {
+    let einzeln: { hund: number; einheit: Einheit } | null = null;
+    for (const art of ARTEN) {
+      for (const [index, felder] of probe.einheiten[art].entries()) {
+        if (besetzt(probe, felder)) continue;
+        const frei = freieFelder(probe, felder);
+        if (frei.length === 0) {
+          return {
+            art: 'annahme',
+            stufe: 4,
+            feld,
+            kette,
+            leer: { art, index },
+            weg: [feld],
+            quelle: [feld, ...kette.map((k) => k.hund), ...felder],
+          };
+        }
+        if (frei.length === 1 && !einzeln) einzeln = { hund: frei[0], einheit: { art, index } };
+      }
+    }
+    if (!einzeln || kette.length >= KETTE_MAX) return null;
+    hundSetzen(probe, einzeln.hund);
+    kette.push(einzeln);
+  }
+}
+
+/** Die kürzeste Kette zuerst – sie ist am leichtesten nachzuvollziehen. */
+function annahmen(lage: Lage): Schritt | null {
+  let beste: Schritt | null = null;
+  for (let feld = 0; feld < lage.n * lage.n; feld++) {
+    if (!lage.frei[feld]) continue;
+    const gefunden = annehmen(lage, feld);
+    if (gefunden?.art !== 'annahme') continue;
+    if (!beste || (beste.art === 'annahme' && gefunden.kette.length < beste.kette.length)) {
+      beste = gefunden;
+      if (gefunden.kette.length === 0) break;
+    }
+  }
+  return beste;
+}
+
+/**
  * Der einfachste Schluss, der gerade möglich ist. `widerspruch` heißt: Eine
  * Einheit hat keinen Platz mehr für ihren Hund.
  */
-function schritt(lage: Lage, hoechsteStufe: 1 | 2 | 3): Schritt | 'widerspruch' | null {
+function schritt(lage: Lage, hoechsteStufe: Stufe): Schritt | 'widerspruch' | null {
   let einzeln: Schritt | null = null;
   for (const art of ARTEN) {
     for (const [index, felder] of lage.einheiten[art].entries()) {
@@ -289,16 +367,16 @@ function schritt(lage: Lage, hoechsteStufe: 1 | 2 | 3): Schritt | 'widerspruch' 
       if (gefunden) return gefunden;
     }
   }
-  return null;
+  return hoechsteStufe >= 4 ? annahmen(lage) : null;
 }
 
 export type Loesungsstand =
   /**
    * Eindeutig und ohne Raten lösbar. `stufe` ist der schwerste Kniff, der
-   * gebraucht wurde; `kniffe` zählt die Schritte der Stufen 2 und 3 – ein
+   * gebraucht wurde; `kniffe` zählt die Schritte ab Stufe 2 – ein
    * grobes Maß dafür, wie zäh das Rätsel innerhalb seiner Stufe ist.
    */
-  | { art: 'geloest'; hunde: number[]; stufe: 1 | 2 | 3; kniffe: number }
+  | { art: 'geloest'; hunde: number[]; stufe: Stufe; kniffe: number }
   /** Mit den erlaubten Kniffen geht es nicht weiter – hier müsste man raten. */
   | { art: 'offen' }
   /** Die Bereiche lassen keine Lösung zu. */
@@ -316,14 +394,17 @@ export type Loesungsstand =
  *      fällt weg.
  *   3. Dasselbe Abzählen für mehrere auf einmal: Passen k Bereiche zusammen in
  *      k Zeilen, gehören diese Zeilen ganz ihnen.
+ *   4. Annahme mit kurzer Kette: Säße auf einem Feld ein Hund, und zögen die
+ *      dadurch erzwungenen Hunde (höchstens drei) eine Einheit leer, fällt das
+ *      Feld weg.
  *
  * Es wird immer der einfachste mögliche Schritt genommen. Weil jeder Schritt
  * nur streicht und nie etwas zurücknimmt, hängt die erreichte Stufe nicht von
  * der Reihenfolge ab – `stufe` misst also wirklich, was nötig war.
  */
-export function loese(n: number, bereiche: number[], hoechsteStufe: 1 | 2 | 3 = 3): Loesungsstand {
+export function loese(n: number, bereiche: number[], hoechsteStufe: Stufe = 4): Loesungsstand {
   const lage = lageVon(n, bereiche);
-  let stufe: 1 | 2 | 3 = 1;
+  let stufe: Stufe = 1;
   let kniffe = 0;
 
   while (lage.hund.filter(Boolean).length < n) {
@@ -587,13 +668,17 @@ export type Hinweis =
   /** Ein ✕ steht dort, wo ein Hund hingehört. Ohne diese Korrektur führte
    *  jeder weitere Schluss in die Irre. */
   | { art: 'falschesKreuz'; stufe: 0; feld: number; quelle: number[] }
+  /** Ein gesetzter Hund sperrt Felder, die noch kein ✕ tragen. Das ✕ setzt
+   *  der Spieler selbst – vergisst er es, ist das der einfachste Tipp. */
+  | { art: 'gesperrt'; stufe: 0; hund: number; weg: number[]; quelle: number[] }
   /** Notnagel, falls die Kniffe nichts finden. Sollte nie vorkommen. */
   | { art: 'verraten'; stufe: 0; hund: number; quelle: number[] };
 
 /**
  * Der nächste Schluss vom Stand des Spielers aus – der einfachste, den der
- * Solver kennt. Als bekannt gilt, was auf dem Brett zu sehen ist: Hunde, die
- * von ihnen gesperrten Felder und die ✕ des Spielers.
+ * Solver kennt. Als bekannt gilt, was auf dem Brett zu sehen ist: Hunde und
+ * die ✕ des Spielers. Was ein Hund sperrt, muss der Spieler selbst
+ * ankreuzen – fehlt dort ein ✕, sagt der Tipp zuerst das.
  */
 export function naechsterHinweis(raetsel: Raetsel, zellen: Zelle[]): Hinweis {
   const { n, bereiche } = raetsel;
@@ -602,13 +687,19 @@ export function naechsterHinweis(raetsel: Raetsel, zellen: Zelle[]): Hinweis {
   const falsch = loesung.find((feld) => zellen[feld] === KREUZ);
   if (falsch !== undefined) return { art: 'falschesKreuz', stufe: 0, feld: falsch, quelle: [falsch] };
 
+  for (const hund of loesung) {
+    if (zellen[hund] !== HUND) continue;
+    const weg = gesperrtDurch(hund, n, bereiche).filter((f) => zellen[f] === LEER);
+    if (weg.length > 0) return { art: 'gesperrt', stufe: 0, hund, weg, quelle: [hund] };
+  }
+
   const lage = lageVon(n, bereiche);
   zellen.forEach((z, feld) => z === HUND && hundSetzen(lage, feld));
   zellen.forEach((z, feld) => {
     if (z === KREUZ) lage.frei[feld] = false;
   });
 
-  const gefunden = schritt(lage, 3);
+  const gefunden = schritt(lage, 4);
   if (gefunden && gefunden !== 'widerspruch') return gefunden;
 
   const fehlt = loesung.find((feld) => zellen[feld] !== HUND) ?? loesung[0];
@@ -688,6 +779,26 @@ export function hinweisText(hinweis: Hinweis, n: number, bereichName: (b: number
         `Das ✕ in ${ort(hinweis.feld)} war voreilig – dieses Feld lässt sich nicht ` +
         'ausschließen. Es ist wieder frei.'
       );
+
+    case 'gesperrt':
+      return (
+        `Der Hund in ${ort(hinweis.hund)} sperrt seine Zeile, seine Spalte, seinen Bereich ` +
+        'und alle acht Nachbarfelder. Dort fehlten noch ✕ – jetzt sind sie gesetzt.'
+      );
+
+    case 'annahme': {
+      const schritte = hinweis.kette.map(
+        (k, i) =>
+          `${i === 0 ? 'Dann' : 'Daraufhin'} bliebe ${inName(k.einheit)} nur ein Feld, und dort ` +
+          'müsste der nächste Hund sitzen.',
+      );
+      return [
+        'Angenommen, auf dem markierten Feld säße ein Hund.',
+        ...schritte,
+        `${schritte.length ? 'Am Ende' : 'Dann'} bliebe ${inName(hinweis.leer)} kein Platz mehr ` +
+          'für einen Hund. Also sitzt hier keiner – das Feld bekommt ein ✕.',
+      ].join(' ');
+    }
 
     case 'verraten':
       return `In ${ort(hinweis.hund)} sitzt ein Hund.`;

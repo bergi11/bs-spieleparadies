@@ -56,9 +56,25 @@ const ids = (liste: Raetsel[]) => liste.map((r) => r.id);
 // ---------------------------------------------------------------- Aufbau
 
 pruefe(
-  'Die Nummern laufen lückenlos',
+  'Die Nummern laufen lückenlos ab 101',
   ids(DATEN.raetsel),
-  DATEN.raetsel.map((_, i) => i + 1),
+  DATEN.raetsel.map((_, i) => 101 + i),
+);
+
+// Die Nummern 1 bis 90 gehörten der ersten Auflage und stehen womöglich noch
+// in Spielständen – sie dürfen nie wieder ein anderes Gitter bezeichnen.
+pruefe('Keine Nummer der ersten Auflage', ids(DATEN.raetsel.filter((r) => r.id <= 90)), []);
+
+pruefe(
+  'Kein Bereich besteht aus nur einem Feld',
+  ids(
+    DATEN.raetsel.filter((r) =>
+      Array.from({ length: r.n }, (_, b) => r.bereiche.filter((x) => x === b).length).some(
+        (groesse) => groesse < 2,
+      ),
+    ),
+  ),
+  [],
 );
 
 pruefe(
@@ -124,7 +140,7 @@ pruefe(
 const nichtLoesbar: number[] = [];
 const andereLoesung: number[] = [];
 const falscheStufe: number[] = [];
-const STUFE_ZU = { leicht: 1, mittel: 2, schwer: 3 } as const;
+const STUFE_ZU = { leicht: 2, mittel: 3, schwer: 4 } as const;
 
 for (const r of DATEN.raetsel) {
   const ergebnis = loese(r.n, r.bereiche);
@@ -143,12 +159,11 @@ pruefe('Die Schwierigkeit passt zum schwersten nötigen Kniff', falscheStufe, []
 // Die Gegenrichtung: Ein Rätsel einer Stufe darf mit den Kniffen darunter
 // nicht aufgehen – sonst wäre es falsch einsortiert.
 pruefe(
-  'Mittlere und schwere Rätsel gehen mit weniger Kniffen nicht auf',
+  'Kein Rätsel geht mit leichteren Kniffen auf',
   ids(
     DATEN.raetsel.filter(
       (r) =>
-        r.schwierigkeit !== 'leicht' &&
-        loese(r.n, r.bereiche, (STUFE_ZU[r.schwierigkeit] - 1) as 1 | 2).art === 'geloest',
+        loese(r.n, r.bereiche, (STUFE_ZU[r.schwierigkeit] - 1) as 1 | 2 | 3).art === 'geloest',
     ),
   ),
   [],
@@ -262,6 +277,23 @@ pruefe(
   ]);
 }
 
+{
+  const zellen: Zelle[] = neuePartie(probe).zellen;
+  zellen[richtig[0]] = HUND;
+  const h = naechsterHinweis(probe, zellen);
+  pruefe('Fehlen die ✕ rund um einen Hund, sagt der Tipp das zuerst', h.art, 'gesperrt');
+  pruefe(
+    '… und kreuzt dabei auch die Nachbarn an',
+    nachbarn(richtig[0], probe.n).every((f) => hinweisZiele(h).includes(f)),
+    true,
+  );
+  pruefe(
+    'Ein Hund setzt selbst keine ✕',
+    hundTippen(probe, neuePartie(probe), richtig[0]).partie.zellen.filter((z) => z === KREUZ),
+    [],
+  );
+}
+
 /**
  * Tipp für Tipp vom leeren Brett bis zur Lösung: Jeder muss etwas bewegen,
  * darf nie ein Lösungsfeld streichen und muss ohne den Notnagel auskommen.
@@ -308,10 +340,10 @@ console.log(
 // Ein paar Erklärungen zum Anschauen.
 for (const r of [DATEN.raetsel[40], schwer]) {
   const zellen: Zelle[] = neuePartie(r).zellen;
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 200; i++) {
     const h = naechsterHinweis(r, zellen);
     if (h.art !== 'einzeln' && h.art !== 'verraten' && h.art !== 'falschesKreuz') {
-      if (h.art === 'fegtLeer' || h.stufe === 3 || i > 30) console.log('        »' + hinweisText(h, r.n, name) + '«');
+      if (h.art === 'annahme' || h.stufe === 3) console.log('        »' + hinweisText(h, r.n, name) + '«');
       for (const f of h.weg) zellen[f] = KREUZ;
     } else if (h.art === 'einzeln') zellen[h.hund] = HUND;
     else break;
