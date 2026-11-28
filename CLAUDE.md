@@ -222,6 +222,20 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     Wissen – nur eine fehlende richtige Ziffer darin wird zuerst korrigiert.
     Rätsel in Auflagen wie bei Waudoku, Nummern ab 1.
 
+  - Schachmatt – Matt-Rätsel, Spiel-ID `chess`. Matt in 1, 2 und 3 als
+    Leicht, Mittel und Schwer. Die Stellungen kommen aus der Rätsel-Datenbank
+    von Lichess (CC0), Einzelheiten in `docs/schachmatt.md`. Statt einer
+    Engine gibt es in `logic.ts` einen vollständigen Zuggenerator (Perft-geprüft)
+    und eine Matt-Suche, die bei so kurzen Matts einfach alles durchprobiert.
+    Daraus kommt alles Weitere: Jeder Zug, der das Matt rechtzeitig erzwingt,
+    zählt, nicht nur der von Lichess; ein falscher wird mit seiner Widerlegung
+    erklärt (`fehlerErklaerung`), ein Matt mit Fluchtfeldern und Deckern
+    (`mattErklaerung`); der Gegner spielt die zäheste Verteidigung. Gezogen
+    wird erst nach Bestätigung unter dem Brett. Leben, Punkte und Lernweg wie
+    bei Sudoku; ein Tipp verrät erst die Figur, der zweite spielt den Zug.
+    Derselbe Fehler kostet nur einmal (`falsch` in der Partie). Die Figuren
+    sind eigene SVGs (`figuren.tsx`), keine Unicode-Zeichen.
+
   Die Logikspiele folgen demselben Muster: Der Erzeuger nimmt nur Rätsel
   auf, die ein Solver ohne Raten löst. Derselbe Solver steht im Regelkern des
   Spiels, und das Prüfskript schickt ihn über die fertigen Daten – so können
@@ -232,8 +246,8 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
   `npm run check:clever3`,
   `npm run check:intersections`, `npm run check:skyscrapers`,
   `npm run check:nonograms`, `npm run check:bridges`,
-  `npm run check:crossword`, `npm run check:blocks`, `npm run check:waudoku`
-  und `npm run check:sudoku`.
+  `npm run check:crossword`, `npm run check:blocks`, `npm run check:waudoku`,
+  `npm run check:sudoku` und `npm run check:chess`.
 - Die JSON-Dateien unter `src/games/*/` sind erzeugt, nicht handgepflegt:
   `npm run words` für Wörtchen, `npm run words:puzzle` für die Level von
   Wortsalat, `npm run words:hangman` für die Rätselwörter des Galgenmännchens,
@@ -243,7 +257,9 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
   selbst stehen im Skript – und `npm run puzzles:bridges` für die Inselkarten,
   `npm run puzzles:crossword` für die Kreuzwortgitter,
   `npm run puzzles:waudoku` für die Bereichsgitter von Waudoku,
-  `npm run puzzles:sudoku` für die Sudoku-Rätsel.
+  `npm run puzzles:sudoku` für die Sudoku-Rätsel,
+  `npm run puzzles:chess` für die Schachrätsel (braucht für eine neue Auflage
+  die Lichess-CSV, siehe `docs/schachmatt.md`).
   Nie direkt bearbeiten – Änderungen gehören ins jeweilige Skript unter
   `scripts/`. Das gilt genauso für die PNG-Icons unter `public/`:
   `npm run icons` zeichnet sie aus derselben Geometrie wie `icon.svg`.
