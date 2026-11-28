@@ -84,6 +84,9 @@ pro Profil, keine privaten Inhalte, keine Zugriffsprüfung anhand des Profils.
    leerer Startzustand darf nie einen echten Stand überschreiben.
 4. Eintrag in `src/games/registry.ts`. Launchpad und Routing lesen von dort;
    sonst muss nichts angefasst werden.
+   Kann ein Stand, der offline auf zwei Geräten weitergespielt wurde, mehr
+   verlieren als ein paar Züge (Serien, Statistik), braucht der Eintrag eine
+   `merge`-Funktion – siehe Wörtchen.
 
 Die Spiel-ID ist der Schlüssel in der Datenbank. Einmal veröffentlicht, wird
 sie nicht mehr umbenannt.
@@ -189,6 +192,11 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
 - Die Seite lässt sich auf dem Handy als App auf den Homebildschirm legen.
   Dafür hängen `index.html`, `public/manifest.webmanifest` und die Icons
   zusammen – iOS nimmt für das Symbol nur das `apple-touch-icon` als PNG.
-  Es gibt bewusst **keinen Service Worker**: iOS braucht für den
-  Homebildschirm keinen, und ein hängender Cache wäre auf dem Handy schwer
-  wieder loszuwerden.
+- **Offline-Modus**, Einzelheiten in `docs/offline.md`. Ein Service Worker
+  (`public/sw.js`) lässt die App ohne Netz starten. Er ist bewusst schlicht
+  gehalten, weil ein hängender Cache auf dem Handy schwer wieder loszuwerden
+  ist: `index.html` immer zuerst aus dem Netz, nur `/assets/*` aus dem Cache,
+  `/api` nie. Dazu gibt es einen Notausschalter. Spielstände liegen zuerst im
+  `localStorage` und werden nachgeliefert (`src/lib/sync.ts`). Konflikte
+  zwischen Geräten erkennt der Server über `baseUpdatedAt`; ohne `merge` in
+  der Registry gewinnt der zuletzt gespielte Stand.

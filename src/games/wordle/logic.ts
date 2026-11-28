@@ -1,4 +1,4 @@
-import { WORD_LENGTH } from './words';
+import { MAX_GUESSES, WORD_LENGTH, solutionFor } from './words';
 
 export type Mark = 'correct' | 'present' | 'absent';
 
@@ -53,4 +53,41 @@ export function shareText(puzzle: number, guesses: string[], solution: string, w
   );
   const score = won ? `${guesses.length}/6` : 'X/6';
   return [`Wörtchen #${puzzle} ${score}`, '', ...rows].join('\n');
+}
+
+interface SaveLike {
+  puzzle?: number;
+  guesses?: string[];
+  stats?: { played?: number; lastPuzzle?: number | null };
+}
+
+/**
+ * Zwei Spielstände zusammenführen, wenn auf zwei Geräten gespielt wurde, ohne
+ * dass das eine vom anderen wusste. Die Statistik lässt sich ohne Verlauf
+ * nicht addieren – also gewinnt die mit mehr gespielten Rätseln, damit
+ * niemand seine Serie verliert. Ein noch offenes Rätsel von heute wird
+ * übernommen, solange es die Statistik nicht berührt.
+ */
+export function mergeSaves(local: unknown, remote: unknown): unknown {
+  const a = local as SaveLike | null;
+  const b = remote as SaveLike | null;
+  if (!a) return remote;
+  if (!b) return local;
+
+  const statsRank = (s: SaveLike) => [s.stats?.played ?? 0, s.stats?.lastPuzzle ?? 0];
+  const gameRank = (s: SaveLike) => [s.puzzle ?? 0, s.guesses?.length ?? 0];
+  const ahead = (x: number[], y: number[]) => x[0] > y[0] || (x[0] === y[0] && x[1] > y[1]);
+
+  const statsFrom = ahead(statsRank(b), statsRank(a)) ? b : a;
+  const gameFrom = ahead(gameRank(b), gameRank(a)) ? b : a;
+  if (statsFrom === gameFrom) return statsFrom;
+
+  const guesses = gameFrom.guesses ?? [];
+  const puzzle = gameFrom.puzzle ?? 0;
+  const finished = guesses.includes(solutionFor(puzzle)) || guesses.length >= MAX_GUESSES;
+  // Ein beendetes Rätsel steckt schon in der Statistik seines Geräts. Fehlt es
+  // in der anderen, passen beide nicht zusammen – dann bleibt der Stand mit
+  // der längeren Statistik ganz.
+  if (finished && (statsFrom.stats?.lastPuzzle ?? 0) < puzzle) return statsFrom;
+  return { ...statsFrom, puzzle, guesses };
 }
