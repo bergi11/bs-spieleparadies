@@ -28,6 +28,30 @@ export class OfflineError extends Error {
   }
 }
 
+/*
+ * Ob der Server zuletzt erreichbar war. `navigator.onLine` allein reicht nicht:
+ * Im Funkloch oder in einem WLAN ohne Internet meldet das Handy trotzdem Netz.
+ */
+let reachable = true;
+const reachableListeners = new Set<() => void>();
+
+function setReachable(next: boolean) {
+  if (reachable === next) return;
+  reachable = next;
+  reachableListeners.forEach((listener) => listener());
+}
+
+export function isReachable() {
+  return reachable;
+}
+
+export function onReachableChange(listener: () => void) {
+  reachableListeners.add(listener);
+  return () => {
+    reachableListeners.delete(listener);
+  };
+}
+
 // Im Funkloch hängt eine Anfrage sonst minutenlang, statt sauber zu scheitern.
 const TIMEOUT_MS = 10_000;
 
@@ -42,10 +66,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       headers: init?.body ? { 'Content-Type': 'application/json', ...init?.headers } : init?.headers,
     });
   } catch {
+    setReachable(false);
     throw new OfflineError();
   } finally {
     clearTimeout(timer);
   }
+  setReachable(true);
 
   const payload = await response.json().catch(() => ({}) as Record<string, unknown>);
   if (!response.ok) {

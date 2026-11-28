@@ -71,6 +71,15 @@ Gerät geschrieben, antwortet der Server mit 409 und seinem Stand. Dann gilt:
 PUTs ohne `baseUpdatedAt` schreiben wie früher bedingungslos – so stören noch
 offene Seiten mit altem Code nicht.
 
+### Hinweis im Launchpad
+
+Ohne Verbindung zeigt das Launchpad oben „Du spielst offline“ und wie viele
+Spielstände noch auf den Abgleich warten. Als offline gilt auch, wenn das
+Handy zwar Netz meldet, die letzte Anfrage aber nicht ankam (Funkloch, WLAN
+ohne Internet) – `navigator.onLine` allein ist dafür zu optimistisch. Solange
+der Hinweis steht, fragt das Launchpad alle 20 Sekunden nach, ob der Server
+wieder erreichbar ist.
+
 ### Was offline nicht geht
 
 Anmelden, Profile anlegen und die aktuelle Bestenliste. Die Bestenliste zeigt

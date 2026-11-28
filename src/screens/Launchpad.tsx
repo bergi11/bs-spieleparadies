@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { api, type User } from '../lib/api';
-import { adoptAll, localStates, pushAll } from '../lib/sync';
+import { adoptAll, localStates, onPendingChange, pendingCount, pushAll } from '../lib/sync';
 import { useOnline } from '../lib/useOnline';
 import type { Farbschema } from '../lib/useFarbschema';
 import { GAMES } from '../games/registry';
@@ -24,6 +24,12 @@ export function Launchpad({
 }: Props) {
   const [saves, setSaves] = useState(() => localStates(user.id));
   const online = useOnline();
+  const [pending, setPending] = useState(() => pendingCount(user.id));
+
+  useEffect(() => {
+    setPending(pendingCount(user.id));
+    return onPendingChange(() => setPending(pendingCount(user.id)));
+  }, [user.id]);
 
   // Die Kacheln zeigen den Fortschritt des aktuellen Profils, erst aus der
   // lokalen Kopie, dann vom Server. Nebenbei landen dabei alle Stände lokal,
@@ -46,7 +52,16 @@ export function Launchpad({
     return () => {
       cancelled = true;
     };
-  }, [user.id]);
+    // `online` steht drin, damit nach dem Funkloch gleich frisch geladen wird.
+  }, [user.id, online]);
+
+  // Merkt das Handy nicht, dass das Netz zurück ist (WLAN ohne Internet),
+  // fragt das Launchpad selbst ab und zu nach.
+  useEffect(() => {
+    if (online) return;
+    const timer = setInterval(() => void api.checkSession().catch(() => undefined), 20_000);
+    return () => clearInterval(timer);
+  }, [online]);
 
   return (
     <div className="launchpad">
@@ -75,9 +90,17 @@ export function Launchpad({
       </header>
 
       {!online && (
-        <p className="offline-hinweis">
-          Offline – gespielt wird lokal, abgeglichen wird, sobald wieder Netz da ist.
-        </p>
+        <div className="offline-hinweis" role="status">
+          <strong>📴 Du spielst offline</strong>
+          <span>
+            {pending === 0
+              ? 'Alles ist auf diesem Handy gespeichert.'
+              : pending === 1
+                ? '1 Spielstand wartet auf den Abgleich.'
+                : `${pending} Spielstände warten auf den Abgleich.`}{' '}
+            Sobald wieder Netz da ist, geht es von selbst los.
+          </span>
+        </div>
       )}
 
       <div className="tiles">

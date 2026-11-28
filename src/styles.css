@@ -10,6 +10,8 @@
   --present: #ffb703;
   --absent: #3a3a4d;
   --danger: #ff5d8f;
+  /* Rand des Offline-Hinweises im Launchpad; trägt auf hell und dunkel. */
+  --offline: #ffb703;
   --radius: 16px;
   /* Die sieben Farben der Klötzchen. */
   --klotz-1: #ff6b6b;
@@ -382,13 +384,22 @@ h3 {
 }
 
 .offline-hinweis {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
   margin: 0.75rem 0 0;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border);
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--offline);
+  border-left-width: 4px;
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--muted);
   font-size: 0.85rem;
+}
+
+.offline-hinweis strong {
+  color: var(--text);
+  font-size: 0.95rem;
 }
 
 .avatar-button {

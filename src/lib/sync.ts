@@ -63,6 +63,16 @@ function allKeys(): string[] {
   return [...keys];
 }
 
+const pendingListeners = new Set<() => void>();
+
+/** Meldet, wenn sich etwas daran ändert, was noch hochzuladen ist. */
+export function onPendingChange(listener: () => void) {
+  pendingListeners.add(listener);
+  return () => {
+    pendingListeners.delete(listener);
+  };
+}
+
 function store(userId: string, gameId: string, entry: LocalEntry) {
   const k = key(userId, gameId);
   try {
@@ -71,6 +81,7 @@ function store(userId: string, gameId: string, entry: LocalEntry) {
   } catch {
     memory.set(k, entry);
   }
+  pendingListeners.forEach((listener) => listener());
 }
 
 type Listener = (state: unknown) => void;
@@ -244,6 +255,14 @@ export function localStates(userId: string): Record<string, { state: unknown }> 
     if (entry && entry.state !== null) result[k.slice(prefix.length)] = { state: entry.state };
   }
   return result;
+}
+
+/** Wie viele Spielstände eines Profils noch nicht beim Server sind. */
+export function pendingCount(userId: string): number {
+  const prefix = `${PREFIX}${userId}.`;
+  return allKeys().filter(
+    (k) => k.startsWith(prefix) && readLocal(userId, k.slice(prefix.length))?.dirty,
+  ).length;
 }
 
 /** Alles Ungesendete aller Profile nachliefern. */
