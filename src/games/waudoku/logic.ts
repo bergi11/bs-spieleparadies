@@ -646,6 +646,22 @@ export function kreuzTippen(raetsel: Raetsel, partie: Partie, feld: number): Zug
   return { partie: { ...partie, zellen }, ergebnis: zelle === KREUZ ? 'geleert' : 'gekreuzt' };
 }
 
+/**
+ * Setzt oder löscht ein ✕, statt es umzuschalten – für das Wischen über
+ * mehrere Felder, bei dem ein Zug überall dasselbe tun soll. Hunde bleiben,
+ * wie sie sind.
+ */
+export function kreuzSetzen(raetsel: Raetsel, partie: Partie, feld: number, kreuz: boolean): Partie {
+  if (status(raetsel, partie) !== 'laeuft') return partie;
+  const zelle = partie.zellen[feld];
+  const ziel = kreuz ? KREUZ : LEER;
+  if (zelle === HUND || zelle === ziel) return partie;
+
+  const zellen = [...partie.zellen];
+  zellen[feld] = ziel;
+  return { ...partie, zellen };
+}
+
 export function aufgeben(raetsel: Raetsel, partie: Partie): Partie {
   return status(raetsel, partie) === 'laeuft' ? { ...partie, ende: 'aufgegeben' } : partie;
 }

@@ -3505,6 +3505,9 @@ h3 {
   box-shadow: 0 0 0 1px var(--border);
   /* Zeichen im Feld wachsen mit der Feldgröße, egal ob 5×5 oder 10×10. */
   container-type: inline-size;
+  /* Über die Felder wird gewischt, um sie zu kreuzen – das soll nicht die
+     Seite verschieben. */
+  touch-action: none;
 }
 
 .wau-feld {
