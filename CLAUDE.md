@@ -124,6 +124,14 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     "Hilfreiches" drehen, das aufs Brett schaut. Wer zwei Linien auf einmal
     räumt, bekommt ein Neu-Ziehen; drei Linien oder jede dritte Kombo-Stufe
     bringen eine Bombe (räumt 3x3).
+  - Waudoku – nach dem Vorbild von Meowdoku, mit Hunden: je Zeile, Spalte
+    und farbigem Bereich genau ein Hund, keine zwei berühren sich (auch nicht
+    über Eck). Falsch gesetzte Hunde kosten eines von drei Leben. Bisher nur
+    Regelkern, Rätseldaten und Prüfskript – die Oberfläche fehlt noch, das
+    Spiel steht darum auch nicht in `registry.ts`. Die Schwierigkeit ist der
+    schwerste Kniff, den der Solver braucht (Stufen in `loese` in `logic.ts`).
+    Der Erzeuger ist hier TypeScript und importiert den Solver direkt, statt
+    ihn zu kopieren.
 
   Die drei Logikspiele folgen demselben Muster: Der Erzeuger nimmt nur Rätsel
   auf, die ein Solver ohne Raten löst. Derselbe Solver steht im Regelkern des
@@ -134,7 +142,7 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
   abgesichert, das Node direkt ausführt – siehe `npm run check:clever`,
   `npm run check:intersections`, `npm run check:skyscrapers`,
   `npm run check:nonograms`, `npm run check:bridges`,
-  `npm run check:crossword` und `npm run check:blocks`.
+  `npm run check:crossword`, `npm run check:blocks` und `npm run check:waudoku`.
 - Die JSON-Dateien unter `src/games/*/` sind erzeugt, nicht handgepflegt:
   `npm run words` für Wörtchen, `npm run words:puzzle` für die Level von
   Wortsalat, `npm run words:hangman` für die Rätselwörter des Galgenmännchens,
@@ -142,7 +150,8 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
   Schnittpunkte, `npm run puzzles:skyscrapers` für die Rätsel der Wolkenkratzer,
   `npm run puzzles:nonograms` für die Bilder des Bildgitters – die Zeichnungen
   selbst stehen im Skript – und `npm run puzzles:bridges` für die Inselkarten,
-  `npm run puzzles:crossword` für die Kreuzwortgitter.
+  `npm run puzzles:crossword` für die Kreuzwortgitter,
+  `npm run puzzles:waudoku` für die Bereichsgitter von Waudoku.
   Nie direkt bearbeiten – Änderungen gehören ins jeweilige Skript unter
   `scripts/`. Das gilt genauso für die PNG-Icons unter `public/`:
   `npm run icons` zeichnet sie aus derselben Geometrie wie `icon.svg`.
