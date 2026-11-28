@@ -705,6 +705,10 @@ h3 {
   display: grid;
   place-items: end center;
   padding: 1rem;
+  /* Das Overlay liegt über #root und erbt dessen Safe-Area-Abstand nicht. Als
+     App vom Homebildschirm reicht die Seite unter Notch und Statusleiste –
+     ohne den Abstand oben verschwände dort der Anfang langer Regeltexte. */
+  padding-top: calc(1.75rem + env(safe-area-inset-top));
   padding-bottom: calc(1rem + env(safe-area-inset-bottom) + var(--tastatur));
 }
 
