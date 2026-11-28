@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { api, type User } from '../lib/api';
+import type { Farbschema } from '../lib/useFarbschema';
 import { GAMES } from '../games/registry';
 
 interface Props {
@@ -7,9 +8,18 @@ interface Props {
   onOpenGame: (id: string) => void;
   onSwitchUser: () => void;
   onBestenliste: () => void;
+  farbschema: Farbschema;
+  onFarbschema: (schema: Farbschema) => void;
 }
 
-export function Launchpad({ user, onOpenGame, onSwitchUser, onBestenliste }: Props) {
+export function Launchpad({
+  user,
+  onOpenGame,
+  onSwitchUser,
+  onBestenliste,
+  farbschema,
+  onFarbschema,
+}: Props) {
   const [saves, setSaves] = useState<Record<string, { state: unknown }>>({});
 
   // Die Kacheln zeigen den Fortschritt des aktuellen Profils. Klappt das
@@ -35,6 +45,13 @@ export function Launchpad({ user, onOpenGame, onSwitchUser, onBestenliste }: Pro
           <h1>{user.name}</h1>
         </div>
         <div className="launch-knoepfe">
+          <button
+            className="icon-button"
+            onClick={() => onFarbschema(farbschema === 'hell' ? 'dunkel' : 'hell')}
+            aria-label={farbschema === 'hell' ? 'Dunkles Farbschema' : 'Helles Farbschema'}
+          >
+            {farbschema === 'hell' ? '🌙' : '☀️'}
+          </button>
           <button className="icon-button" onClick={onBestenliste} aria-label="Bestenliste">
             🏆
           </button>

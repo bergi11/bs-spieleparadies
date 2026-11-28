@@ -42,7 +42,32 @@
   /* Was die Bildschirmtastatur verdeckt – gesetzt von `useTastatur`. */
   --tastatur: 0px;
 
+  --kreuz-schwarz: var(--bg);
+
   color-scheme: dark;
+}
+
+/* Helles Farbschema, je Profil wählbar (`useFarbschema`). Überschrieben wird
+   nur, was am Seitengrund hängt; die Farben der Spiele selbst – Würfel,
+   Klötzchen, Bereiche, Treffer – bleiben, damit man sie wiedererkennt. */
+:root[data-farbschema='hell'] {
+  --bg: #ffffff;
+  --surface: #f3f3f8;
+  --surface-2: #e6e6ef;
+  --border: #d0d0de;
+  --text: #1a1a24;
+  --muted: #646479;
+  --absent: #a9a9bb;
+  --kreuz-schwarz: #1a1a24;
+  --c-grund-gelb: #fbf1d6;
+  --c-grund-blau: #ddf1f9;
+  --c-grund-gruen: #dcf5e9;
+  --c-grund-pink: #f1e3f8;
+  /* Weiß auf Weiß verschwände – der weiße Würfel bekommt einen Rand. */
+  --c-weiss-rand: #8e93a6;
+  --wurf-buehne: rgb(255 255 255 / 0.94);
+
+  color-scheme: light;
 }
 
 * {
@@ -893,6 +918,14 @@ h3 {
   --c-grau: #b9bdc9;
   --c-gruen: #3ddc97;
   --c-pink: #b06ad6;
+  /* Schwacher Farbstich je Bereich, auf die Seitenfarbe abgestimmt. */
+  --c-grund-gelb: #3a3324;
+  --c-grund-blau: #23333c;
+  --c-grund-gruen: #24382f;
+  --c-grund-pink: #33263b;
+  --c-weiss: #f2f2f7;
+  --c-weiss-rand: transparent;
+  --wurf-buehne: rgb(18 18 26 / 0.92);
 }
 
 .clever-blatt {
@@ -914,19 +947,19 @@ h3 {
 
 /* Schwacher Farbstich je Bereich, damit man auf einen Blick sieht, wo man ist. */
 .bereich-gelb {
-  --feld-grund: #3a3324;
+  --feld-grund: var(--c-grund-gelb);
 }
 .bereich-blau {
-  --feld-grund: #23333c;
+  --feld-grund: var(--c-grund-blau);
 }
 .bereich-grau {
   --feld-grund: var(--surface-2);
 }
 .bereich-gruen {
-  --feld-grund: #24382f;
+  --feld-grund: var(--c-grund-gruen);
 }
 .bereich-pink {
-  --feld-grund: #33263b;
+  --feld-grund: var(--c-grund-pink);
 }
 
 /* Felder im Blatt */
@@ -1166,7 +1199,8 @@ h3 {
   background: var(--c-pink);
 }
 .wuerfel-weiss {
-  background: #f2f2f7;
+  background: var(--c-weiss);
+  box-shadow: inset 0 0 0 1.5px var(--c-weiss-rand);
 }
 .wuerfel-bonus {
   background: var(--surface-2);
@@ -1290,7 +1324,10 @@ h3 {
 }
 
 .achse-weiss {
-  fill: #f2f2f7;
+  fill: var(--c-weiss);
+  stroke: var(--c-weiss-rand);
+  stroke-width: 1.2;
+  paint-order: stroke;
 }
 
 /* Würfelwurf: kurzes Taumeln, leicht versetzt, damit man sieht dass neu
@@ -1357,7 +1394,7 @@ h3 {
   display: grid;
   place-items: center;
   gap: 0.75rem;
-  background: rgb(18 18 26 / 0.92);
+  background: var(--wurf-buehne);
   z-index: 4;
 }
 
@@ -2580,9 +2617,10 @@ h3 {
 
 /* Auf dunklem Grund ist das schwarze Feld das dunkelste: Es liegt auf der
    Seitenfarbe und sieht damit aus wie ein Loch im Gitter. Mit einem eigenen
-   Grauton wäre es von einem leeren weißen Feld nicht zu unterscheiden. */
+   Grauton wäre es von einem leeren weißen Feld nicht zu unterscheiden. Im
+   hellen Schema wäre die Seitenfarbe weiß – dort wird es wirklich schwarz. */
 .kreuzchen-feld-schwarz {
-  background: var(--bg);
+  background: var(--kreuz-schwarz);
 }
 
 /* Das ganze Wort steht mit, damit man sieht, woran man gerade schreibt. */

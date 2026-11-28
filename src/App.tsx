@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api, type User } from './lib/api';
 import { useHashRoute } from './lib/useHashRoute';
 import { useTastatur } from './lib/useTastatur';
+import { useFarbschema } from './lib/useFarbschema';
 import { LoginScreen } from './screens/LoginScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { Launchpad } from './screens/Launchpad';
 import { Bestenliste } from './screens/Bestenliste';
 import { gameById } from './games/registry';
 
-const LAST_USER_KEY = 'bsp.lastUser';
+export const LAST_USER_KEY = 'bsp.lastUser';
 
 type AuthState = 'prüfen' | 'gesperrt' | 'offen';
 
@@ -19,6 +20,7 @@ export function App() {
   const { route, navigate, back } = useHashRoute();
 
   useTastatur();
+  const farbschema = useFarbschema(auth === 'offen' ? userId : null);
 
   useEffect(() => {
     api
@@ -103,6 +105,8 @@ export function App() {
       onOpenGame={(id) => navigate(`/game/${id}`)}
       onSwitchUser={() => navigate('/profile')}
       onBestenliste={() => navigate('/bestenliste')}
+      farbschema={farbschema.schema}
+      onFarbschema={farbschema.waehlen}
     />
   );
 }
