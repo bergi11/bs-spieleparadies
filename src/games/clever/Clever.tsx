@@ -14,6 +14,7 @@ import {
 import type { GameProps } from '../registry';
 import { useGameSave } from '../../lib/useGameSave';
 import { ANSICHTEN } from './bereiche';
+import { Regeln } from './regeln';
 import { eintragen, fuchsQuellen, leeresBlatt, werten, type Blatt, type Wertung } from './logic';
 import { BEREICHE, BEREICH_NAME, RUNDEN, RUNDEN_BONI, type Bereich, type Bonus } from './sheet';
 import {
@@ -764,7 +765,7 @@ function Kopf(props: {
   onExit: () => void;
   onAufgeben?: () => void;
 }) {
-  return <KopfAllgemein titel="Clever 4Ever" runden={RUNDEN} {...props} />;
+  return <KopfAllgemein titel="Clever 4Ever" runden={RUNDEN} regeln={<Regeln />} {...props} />;
 }
 
 /**

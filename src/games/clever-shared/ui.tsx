@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
+import { RegelnKnopf, Spielregeln } from '../../components/Spielregeln';
 import type { Wuerfel, Zugstand } from './wuerfel';
 
 /**
@@ -19,12 +28,18 @@ export interface Wertung {
 
 // ------------------------------------------------------------- Kopfzeile
 
+/**
+ * Die Kopfzeile hält das Regelblatt selbst: Die Clever-Spiele haben keine
+ * Tastaturbedienung, die davon wissen müsste, und so steht es in jeder
+ * Ansicht bereit – vor, während und nach der Partie.
+ */
 export function Kopf({
   titel,
   runden,
   runde,
   phase,
   wurf,
+  regeln,
   onExit,
   onAufgeben,
 }: {
@@ -33,32 +48,48 @@ export function Kopf({
   runde: number | null;
   phase?: string;
   wurf?: number;
+  regeln: ReactNode;
   onExit: () => void;
   /** Nur gesetzt, solange eine Partie läuft. */
   onAufgeben?: () => void;
 }) {
+  const [zeigeRegeln, setZeigeRegeln] = useState(false);
+
   return (
-    <header className="game-bar game-bar-clever">
-      <button className="icon-button" onClick={onExit} aria-label="Zurück zum Launchpad">
-        ←
-      </button>
-      <div className="game-bar-title">
-        <strong>{titel}</strong>
-        {runde !== null && (
-          <span>
-            Runde {runde}/{runden}
-            {phase === 'aktiv' ? ` · Wurf ${wurf}` : phase === 'passiv' ? ' · Tablett' : ''}
-          </span>
+    <>
+      <header className="game-bar game-bar-clever">
+        {/* Der Regelknopf steht links neben dem Zurück-Pfeil: Rechts liegt schon
+            „Aufgeben“, und beide Seiten zusammen ließen dem Titel sonst zu wenig
+            Platz auf schmalen Handys. */}
+        <div className="kopf-links">
+          <button className="icon-button" onClick={onExit} aria-label="Zurück zum Launchpad">
+            ←
+          </button>
+          <RegelnKnopf onClick={() => setZeigeRegeln(true)} />
+        </div>
+        <div className="game-bar-title">
+          <strong>{titel}</strong>
+          {runde !== null && (
+            <span>
+              Runde {runde}/{runden}
+              {phase === 'aktiv' ? ` · Wurf ${wurf}` : phase === 'passiv' ? ' · Tablett' : ''}
+            </span>
+          )}
+        </div>
+        {onAufgeben ? (
+          <button className="kopf-aktion" onClick={onAufgeben}>
+            Aufgeben
+          </button>
+        ) : (
+          <div />
         )}
-      </div>
-      {onAufgeben ? (
-        <button className="kopf-aktion" onClick={onAufgeben}>
-          Aufgeben
-        </button>
-      ) : (
-        <div style={{ width: '2.75rem' }} />
+      </header>
+      {zeigeRegeln && (
+        <Spielregeln titel={titel} onClose={() => setZeigeRegeln(false)}>
+          {regeln}
+        </Spielregeln>
       )}
-    </header>
+    </>
   );
 }
 

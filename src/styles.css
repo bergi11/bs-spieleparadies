@@ -708,9 +708,18 @@ h3 {
 /* Rechts stehen hier zwei Knöpfe, links nur einer. Auf schmalen Handys bleibt
    dem Titel dann wenig Platz – lieber bricht die Unterzeile um, als dass sie
    unter die Knöpfe läuft. */
-.game-bar-raster .game-bar-title {
+.game-bar-raster .game-bar-title,
+.game-bar-clever .game-bar-title {
   min-width: 0;
   text-align: center;
+}
+
+/* Bei den Clever-Spielen stehen Zurück und Regeln links, weil rechts schon
+   „Aufgeben“ Platz braucht. */
+.kopf-links {
+  justify-self: start;
+  display: flex;
+  gap: 0.4rem;
 }
 
 .kopf-knoepfe {
@@ -738,6 +747,32 @@ h3 {
 
 .regeln h3 {
   margin-top: 1rem;
+}
+
+/* Farbmuster im Regelblatt von Wörtchen – dieselben Klassen wie im Raster,
+   nur klein und ohne Umdreh-Animation. */
+.regeln ul.regeln-farben {
+  padding-left: 0;
+  list-style: none;
+}
+
+.regeln-farben li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.regeln .regeln-feld {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  flex: none;
+  height: 1.75rem;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  vertical-align: middle;
+  animation: none;
 }
 
 .regeln-beispiel {
@@ -1027,6 +1062,7 @@ h3 {
 /* ---------- Wortsalat ---------- */
 
 .bonus-count {
+  align-self: center;
   min-width: 2.75rem;
   text-align: right;
   color: var(--present);

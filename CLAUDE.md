@@ -94,6 +94,10 @@ pro Profil, keine privaten Inhalte, keine Zugriffsprüfung anhand des Profils.
    Kann ein Stand, der offline auf zwei Geräten weitergespielt wurde, mehr
    verlieren als ein paar Züge (Serien, Statistik), braucht der Eintrag eine
    `merge`-Funktion – siehe Wörtchen.
+5. Ein Regelblatt hinter dem ? in der Kopfzeile: `RegelnKnopf` und
+   `Spielregeln` aus `src/components/Spielregeln.tsx`, der Inhalt als
+   `Regeln`-Komponente im Spiel. Hört das Spiel auf die Tastatur, muss es
+   Tastendrücke ignorieren, solange das Blatt offen ist.
 
 Die Spiel-ID ist der Schlüssel in der Datenbank. Einmal veröffentlicht, wird
 sie nicht mehr umbenannt.
