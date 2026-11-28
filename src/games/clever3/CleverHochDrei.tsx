@@ -15,6 +15,7 @@ import {
   useWurfBuehne,
 } from '../clever-shared/ui';
 import { ANSICHTEN } from './bereiche';
+import { Regeln } from './regeln';
 import {
   aktionBenutzen,
   aktionFrei,
@@ -674,7 +675,7 @@ function bonusName(bonus: Bonus): string {
 // ------------------------------------------------------------- Bausteine
 
 function Kopf(props: { runde: number | null; phase?: string; wurf?: number; onExit: () => void; onAufgeben?: () => void }) {
-  return <KopfAllgemein titel={SPIEL} runden={RUNDEN} {...props} />;
+  return <KopfAllgemein titel={SPIEL} runden={RUNDEN} regeln={<Regeln />} {...props} />;
 }
 
 function BereichsLeiste({

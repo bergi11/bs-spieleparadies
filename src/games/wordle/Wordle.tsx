@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { GameProps } from '../registry';
 import { useGameSave } from '../../lib/useGameSave';
+import { RegelnKnopf, Spielregeln } from '../../components/Spielregeln';
 import { evaluate, letterStates, shareText, type Mark } from './logic';
 import { MAX_GUESSES, WORD_LENGTH, isValidGuess, puzzleNumber, solutionFor } from './words';
 
@@ -46,6 +47,7 @@ export function Wordle({ user, onExit }: GameProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [shaking, setShaking] = useState(false);
   const [showStats, setShowStats] = useState(false);
+  const [zeigeHilfe, setZeigeHilfe] = useState(false);
 
   // Ist der gespeicherte Stand von gestern, bleibt nur die Statistik stehen.
   const guesses = save.puzzle === today ? save.guesses : [];
@@ -125,13 +127,15 @@ export function Wordle({ user, onExit }: GameProps) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
+      // Liegt das Regelblatt davor, gehört die Tastatur nicht dem Raster.
+      if (zeigeHilfe) return;
       if (event.key === 'Enter') press('ENTER');
       else if (event.key === 'Backspace') press('BACK');
       else if (/^[a-zA-Z]$/.test(event.key)) press(event.key.toUpperCase());
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [press]);
+  }, [press, zeigeHilfe]);
 
   const keyStates = useMemo(() => letterStates(guesses, solution), [guesses, solution]);
 
@@ -164,7 +168,7 @@ export function Wordle({ user, onExit }: GameProps) {
 
   return (
     <div className="game">
-      <header className="game-bar">
+      <header className="game-bar game-bar-raster">
         <button className="icon-button" onClick={onExit} aria-label="Zurück zum Launchpad">
           ←
         </button>
@@ -172,9 +176,12 @@ export function Wordle({ user, onExit }: GameProps) {
           <strong>Wörtchen</strong>
           <span>Rätsel #{today}</span>
         </div>
-        <button className="icon-button" onClick={() => setShowStats(true)} aria-label="Statistik">
-          📊
-        </button>
+        <div className="kopf-knoepfe">
+          <RegelnKnopf onClick={() => setZeigeHilfe(true)} />
+          <button className="icon-button" onClick={() => setShowStats(true)} aria-label="Statistik">
+            📊
+          </button>
+        </div>
       </header>
 
       <div className="wordle-board">
@@ -230,6 +237,12 @@ export function Wordle({ user, onExit }: GameProps) {
       </div>
 
       {status === 'fehler' && <div className="save-warning">Spielstand konnte nicht gespeichert werden.</div>}
+
+      {zeigeHilfe && (
+        <Spielregeln titel="Wörtchen" onClose={() => setZeigeHilfe(false)}>
+          <Regeln />
+        </Spielregeln>
+      )}
 
       {showStats && (
         <StatsSheet
@@ -304,5 +317,52 @@ function Stat({ label, value }: { label: string; value: number | string }) {
       <strong>{value}</strong>
       <span>{label}</span>
     </div>
+  );
+}
+
+function Regeln() {
+  return (
+    <>
+      <p>
+        Errate das Wort des Tages. Es hat {WORD_LENGTH} Buchstaben, du hast {MAX_GUESSES}{' '}
+        Versuche.
+      </p>
+      <ul>
+        <li>Jeder Versuch muss ein echtes deutsches Wort mit {WORD_LENGTH} Buchstaben sein.</li>
+        <li>Nach jedem Versuch färben sich die Felder:</li>
+      </ul>
+      <ul className="regeln-farben">
+        <li>
+          <span className="regeln-feld tile-correct">A</span>
+          <span>steht im Wort, genau an dieser Stelle.</span>
+        </li>
+        <li>
+          <span className="regeln-feld tile-present">B</span>
+          <span>steht im Wort, aber an einer anderen Stelle.</span>
+        </li>
+        <li>
+          <span className="regeln-feld tile-absent">C</span>
+          <span>kommt im Wort nicht (öfter) vor.</span>
+        </li>
+      </ul>
+      <ul>
+        <li>
+          Doppelte Buchstaben färben sich nur so oft, wie sie im Wort stecken. Rätst du zwei E und
+          das Wort hat nur eins, bleibt das zweite grau.
+        </li>
+        <li>Die Tastatur merkt sich für jeden Buchstaben die beste Farbe bisher.</li>
+        <li>Die Lösung enthält kein Ä, Ö, Ü oder ß.</li>
+      </ul>
+
+      <h3>Jeden Tag ein Wort</h3>
+      <ul>
+        <li>Um Mitternacht kommt ein neues Rätsel. Alle Profile bekommen dasselbe Wort.</li>
+        <li>
+          Die Serie zählt gelöste Tage am Stück. Ein verlorenes Rätsel oder ein ausgelassener Tag
+          setzt sie zurück.
+        </li>
+        <li>Unter 📊 stehen Statistik und Verteilung; dort lässt sich das Ergebnis auch teilen.</li>
+      </ul>
+    </>
   );
 }

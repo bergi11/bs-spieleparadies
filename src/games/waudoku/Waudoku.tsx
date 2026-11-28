@@ -14,6 +14,7 @@ import {
   hinweisText,
   hinweisZiele,
   hundTippen,
+  kreuzSetzen,
   kreuzTippen,
   lernSchritt,
   lernwegFertig,
@@ -299,6 +300,12 @@ export function Waudoku({ user, onExit }: GameProps) {
 
   const feldTippen = (feld: number) => {
     if (!laeuft) return;
+    // Endet ein Wisch auf seinem Startfeld, kommt danach noch ein Klick –
+    // der würde das eben gesetzte ✕ gleich wieder umschalten.
+    if (gewischt.current) {
+      gewischt.current = false;
+      return;
+    }
     setHinweis(null);
     tippVergessen();
     aufgebenVergessen();
@@ -327,6 +334,71 @@ export function Waudoku({ user, onExit }: GameProps) {
     if (gesperrt[feld]) return;
     const zug = kreuzTippen(raetsel, partie, feld);
     if (zug.ergebnis !== 'nichts') uebernehmen(zug.partie);
+  };
+
+  /**
+   * Wischen kreuzt mehrere Felder auf einmal. Es beginnt erst, wenn der Finger
+   * das Startfeld verlässt – bis dahin kann es noch ein Tipp oder Doppeltipp
+   * werden, und die laufen weiter über `feldTippen`. Das Startfeld gibt vor,
+   * was der ganze Wisch tut: Stand dort kein ✕, setzt er überall eins, sonst
+   * nimmt er sie weg. Hin und her geschaltet wird dabei nichts.
+   */
+  const wisch = useRef<{ start: number; kreuz: boolean; aktiv: boolean; partie: Partie } | null>(
+    null,
+  );
+  const gewischt = useRef(false);
+
+  const feldUnter = (x: number, y: number): number | null => {
+    const wert = document.elementFromPoint(x, y)?.closest('[data-feld]')?.getAttribute('data-feld');
+    return wert ? Number(wert) : null;
+  };
+
+  const wischKreuzen = (feld: number) => {
+    const w = wisch.current;
+    // Felder, die ein Hund ohnehin sperrt, tragen schon ihr blasses ✕.
+    if (!w || gesperrt[feld]) return;
+    const neu = kreuzSetzen(raetsel, w.partie, feld, w.kreuz);
+    if (neu === w.partie) return;
+    w.partie = neu;
+    uebernehmen(neu);
+  };
+
+  const wischBeginnen = (event: React.PointerEvent) => {
+    gewischt.current = false;
+    wisch.current = null;
+    // Eine Vormerkung hebt der nächste Tipp nur auf – darüber wird nicht gewischt.
+    if (!laeuft || vorgemerkt !== null) return;
+    const start = feldUnter(event.clientX, event.clientY);
+    if (start === null) return;
+    wisch.current = {
+      start,
+      kreuz: partie.zellen[start] !== KREUZ,
+      aktiv: false,
+      partie,
+    };
+  };
+
+  const wischZiehen = (event: React.PointerEvent) => {
+    const w = wisch.current;
+    if (!w || !laeuft) return;
+    const feld = feldUnter(event.clientX, event.clientY);
+    if (feld === null) return;
+
+    if (!w.aktiv) {
+      if (feld === w.start) return;
+      w.aktiv = true;
+      gewischt.current = true;
+      letzterTipp.current = null;
+      setHinweis(null);
+      tippVergessen();
+      aufgebenVergessen();
+      wischKreuzen(w.start);
+    }
+    wischKreuzen(feld);
+  };
+
+  const wischBeenden = () => {
+    wisch.current = null;
   };
 
   const hundBestaetigen = () => {
@@ -475,6 +547,10 @@ export function Waudoku({ user, onExit }: GameProps) {
         <div
           className={`wau-gitter${zustand === 'gewonnen' ? ' wau-gitter-gewonnen' : ''}`}
           style={{ '--n': n } as CSSProperties}
+          onPointerDown={wischBeginnen}
+          onPointerMove={wischZiehen}
+          onPointerUp={wischBeenden}
+          onPointerCancel={wischBeenden}
         >
           {partie.zellen.map((zelle, feld) => {
             const r = zeileVon(feld, n);
@@ -545,6 +621,7 @@ export function Waudoku({ user, onExit }: GameProps) {
                     '--ruhe': `${((feld * 37) % 70) / 10}s`,
                   } as CSSProperties
                 }
+                data-feld={feld}
                 onClick={() => feldTippen(feld)}
                 disabled={!laeuft}
                 aria-label={`Zeile ${r + 1}, Spalte ${c + 1}${
@@ -592,7 +669,7 @@ export function Waudoku({ user, onExit }: GameProps) {
               <p className="hint">
                 {partie.leben === 0
                   ? 'Kein Leckerli mehr – der nächste Fehler beendet das Rätsel.'
-                  : 'Tippen setzt ein ✕ · Doppeltipp merkt einen Hund vor'}
+                  : 'Tippen oder wischen setzt ✕ · Doppeltipp merkt einen Hund vor'}
               </p>
             )}
             <div className="wau-stufen" role="group" aria-label="Schwierigkeit">
@@ -965,6 +1042,10 @@ function Regeln() {
       <h3>Bedienung</h3>
       <ul>
         <li>Einmal tippen setzt ein ✕ für „hier sicher nicht“ – nochmal tippen nimmt es weg.</li>
+        <li>
+          Über mehrere Felder wischen kreuzt sie alle auf einmal. Beginnst du auf einem ✕, nimmt
+          der Wisch die ✕ stattdessen weg. Hunde bleiben dabei, wo sie sind.
+        </li>
         <li>
           Doppelt tippen merkt einen Hund vor. Gesetzt wird er erst mit „Hund setzen“ unter dem
           Brett – ein Tipp aufs Brett oder „Abbrechen“ verwirft die Vormerkung. Genauso nimmst du

@@ -94,6 +94,10 @@ pro Profil, keine privaten Inhalte, keine Zugriffsprüfung anhand des Profils.
    Kann ein Stand, der offline auf zwei Geräten weitergespielt wurde, mehr
    verlieren als ein paar Züge (Serien, Statistik), braucht der Eintrag eine
    `merge`-Funktion – siehe Wörtchen.
+5. Ein Regelblatt hinter dem ? in der Kopfzeile: `RegelnKnopf` und
+   `Spielregeln` aus `src/components/Spielregeln.tsx`, der Inhalt als
+   `Regeln`-Komponente im Spiel. Hört das Spiel auf die Tastatur, muss es
+   Tastendrücke ignorieren, solange das Blatt offen ist.
 
 Die Spiel-ID ist der Schlüssel in der Datenbank. Einmal veröffentlicht, wird
 sie nicht mehr umbenannt.
@@ -169,7 +173,10 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     bringen eine Bombe (räumt 3x3).
   - Waudoku – nach dem Vorbild von Meowdoku, mit Hunden: je Zeile, Spalte
     und farbigem Bereich genau ein Hund, keine zwei berühren sich (auch nicht
-    über Eck). Tippen setzt ein ✕, ein Doppeltipp merkt einen Hund nur vor –
+    über Eck). Tippen setzt ein ✕, Wischen kreuzt mehrere Felder auf einmal
+    (das Startfeld entscheidet, ob der Wisch setzt oder löscht; er beginnt erst
+    außerhalb des Startfelds, damit Tipp und Doppeltipp unberührt bleiben).
+    Ein Doppeltipp merkt einen Hund nur vor –
     gesetzt wird er erst mit dem Knopf unter dem Brett, weil man sich mit dem
     Daumen sonst zu leicht vertippt. Felder, die ein Hund sperrt, zeigt das
     Spiel als blasses ✕; sie werden abgeleitet, nicht gespeichert. Drei Leckerlis;
