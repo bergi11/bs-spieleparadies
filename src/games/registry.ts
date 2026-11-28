@@ -10,6 +10,7 @@ import { Nonogram } from './nonogram/Nonogram';
 import { Bridges } from './bridges/Bridges';
 import { Crossword } from './crossword/Crossword';
 import { Blocks } from './blocks/Blocks';
+import { Waudoku } from './waudoku/Waudoku';
 
 export interface GameProps {
   user: User;
@@ -236,6 +237,26 @@ export const GAMES: GameDefinition[] = [
       const s = state as { beste?: number; partien?: number } | null;
       if (!s?.partien) return null;
       return { wert: s.beste ?? 0, text: `${s.beste ?? 0} Punkte · ${s.partien} Partien` };
+    },
+  },
+  {
+    id: 'waudoku',
+    title: 'Waudoku',
+    tagline: 'Hunde verteilen, keiner berührt den anderen',
+    icon: '🐶',
+    accent: '#ff8fa3',
+    component: Waudoku,
+    summary: (state) => {
+      const s = state as { stats?: { geloest?: number; serie?: number } } | null;
+      if (!s?.stats?.geloest) return null;
+      const { geloest = 0, serie = 0 } = s.stats;
+      return `${geloest} gelöst · Serie ${serie}`;
+    },
+    bestwert: (state) => {
+      const s = state as { stats?: { geloest?: number; makellos?: number } } | null;
+      if (!s?.stats?.geloest) return null;
+      const { geloest = 0, makellos = 0 } = s.stats;
+      return { wert: geloest, text: `${geloest} gelöst · ${makellos} fehlerfrei` };
     },
   },
 ];

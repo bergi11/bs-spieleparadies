@@ -126,9 +126,9 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     bringen eine Bombe (räumt 3x3).
   - Waudoku – nach dem Vorbild von Meowdoku, mit Hunden: je Zeile, Spalte
     und farbigem Bereich genau ein Hund, keine zwei berühren sich (auch nicht
-    über Eck). Falsch gesetzte Hunde kosten eines von drei Leben. Bisher nur
-    Regelkern, Rätseldaten und Prüfskript – die Oberfläche fehlt noch, das
-    Spiel steht darum auch nicht in `registry.ts`. Die Schwierigkeit ist der
+    über Eck). Tippen setzt ein ✕, Doppeltipp einen Hund; falsch gesetzte
+    Hunde kosten eines von drei Leckerlis. Leicht, Mittel und Schwer merken
+    sich je ihr eigenes Rätsel im Spielstand. Die Schwierigkeit ist der
     schwerste Kniff, den der Solver braucht (Stufen in `loese` in `logic.ts`).
     Der Erzeuger ist hier TypeScript und importiert den Solver direkt, statt
     ihn zu kopieren.
