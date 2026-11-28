@@ -2,29 +2,32 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'r
 import type { GameProps } from '../registry';
 import { useGameSave } from '../../lib/useGameSave';
 import { RegelnKnopf, Spielregeln } from '../../components/Spielregeln';
-import { StufenWahl } from '../../components/StufenWahl';
-import {
-  EMPTY_STATS,
-  evaluate,
-  letterStates,
-  roundFor,
-  shareText,
-  withRound,
-  type Mark,
-  type WordleSave,
-  type WordleStats,
-} from './logic';
-import {
-  MAX_GUESSES,
-  WORD_LENGTHS,
-  isValidGuess,
-  isWordLength,
-  puzzleNumber,
-  solutionFor,
-  type WordLength,
-} from './words';
+import { evaluate, letterStates, shareText, type Mark } from './logic';
+import { MAX_GUESSES, isValidGuess, puzzleNumber, solutionForGuesses } from './words';
 
-const LENGTH_NAMES: Record<WordLength, string> = { 5: 'Fünf', 6: 'Sechs', 7: 'Sieben' };
+export interface WordleStats {
+  played: number;
+  won: number;
+  streak: number;
+  maxStreak: number;
+  lastPuzzle: number | null;
+  distribution: number[];
+}
+
+export interface WordleSave {
+  puzzle: number;
+  guesses: string[];
+  stats: WordleStats;
+}
+
+const EMPTY_STATS: WordleStats = {
+  played: 0,
+  won: 0,
+  streak: 0,
+  maxStreak: 0,
+  lastPuzzle: null,
+  distribution: Array(MAX_GUESSES).fill(0),
+};
 
 const KEYBOARD_ROWS = ['QWERTZUIOP', 'ASDFGHJKL', 'YXCVBNM'];
 
@@ -45,12 +48,10 @@ export function Wordle({ user, onExit }: GameProps) {
   const [showStats, setShowStats] = useState(false);
   const [zeigeHilfe, setZeigeHilfe] = useState(false);
 
-  const length: WordLength = isWordLength(save.length) ? save.length : 5;
-  const solution = useMemo(() => solutionFor(today, length), [today, length]);
-  const round = roundFor(save, length, today);
-
   // Ist der gespeicherte Stand von gestern, bleibt nur die Statistik stehen.
-  const guesses = round.puzzle === today ? round.guesses : [];
+  const guesses = save.puzzle === today ? save.guesses : [];
+  const solution = useMemo(() => solutionForGuesses(today, guesses), [today, guesses]);
+  const wordLength = solution.length;
   const won = guesses.includes(solution);
   const finished = won || guesses.length >= MAX_GUESSES;
 
@@ -65,7 +66,7 @@ export function Wordle({ user, onExit }: GameProps) {
 
   const submit = useCallback(() => {
     if (finished || status === 'laden') return;
-    if (draft.length < length) {
+    if (draft.length < wordLength) {
       notify('Zu kurz.');
       return;
     }
@@ -79,8 +80,8 @@ export function Wordle({ user, onExit }: GameProps) {
     const over = hitIt || nextGuesses.length >= MAX_GUESSES;
 
     persist((previous) => {
-      const stats = roundFor(previous, length, today).stats;
-      if (!over) return withRound(previous, length, { puzzle: today, guesses: nextGuesses, stats });
+      const stats = previous.stats ?? EMPTY_STATS;
+      if (!over) return { puzzle: today, guesses: nextGuesses, stats };
 
       // Eine ununterbrochene Serie heißt: das vorige Rätsel war gestern.
       const continues = stats.lastPuzzle === today - 1;
@@ -88,7 +89,7 @@ export function Wordle({ user, onExit }: GameProps) {
       const distribution = [...stats.distribution];
       if (hitIt) distribution[nextGuesses.length - 1] += 1;
 
-      return withRound(previous, length, {
+      return {
         puzzle: today,
         guesses: nextGuesses,
         stats: {
@@ -99,7 +100,7 @@ export function Wordle({ user, onExit }: GameProps) {
           lastPuzzle: today,
           distribution,
         },
-      });
+      };
     });
 
     setDraft('');
@@ -107,20 +108,7 @@ export function Wordle({ user, onExit }: GameProps) {
       notify(hitIt ? PRAISE[nextGuesses.length - 1] : solution, false);
       setTimeout(() => setShowStats(true), 1600);
     }
-  }, [draft, finished, guesses, length, notify, persist, solution, status, today]);
-
-  const chooseLength = (next: WordLength) => {
-    if (status === 'laden') return;
-    setDraft('');
-    setMessage(null);
-    persist((previous) => ({ ...previous, length: next }));
-  };
-
-  /** Heute schon gelöst? Dann bekommt die Länge im Umschalter einen Haken. */
-  const solvedToday = (l: WordLength) => {
-    const r = roundFor(save, l, today);
-    return r.puzzle === today && r.guesses.includes(solutionFor(today, l));
-  };
+  }, [draft, finished, guesses, notify, persist, solution, status, today]);
 
   const press = useCallback(
     (key: string) => {
@@ -130,10 +118,10 @@ export function Wordle({ user, onExit }: GameProps) {
       } else if (key === 'BACK') {
         setDraft((current) => current.slice(0, -1));
       } else if (/^[A-Z]$/.test(key)) {
-        setDraft((current) => (current.length < length ? current + key : current));
+        setDraft((current) => (current.length < wordLength ? current + key : current));
       }
     },
-    [finished, length, submit],
+    [wordLength, finished, submit],
   );
 
   // Damit es sich auch am Rechner vernünftig spielt.
@@ -157,13 +145,13 @@ export function Wordle({ user, onExit }: GameProps) {
       word: guess,
       marks: evaluate(guess, solution),
     }));
-    const active = finished ? [] : [{ word: draft.padEnd(length), marks: null }];
+    const active = finished ? [] : [{ word: draft.padEnd(wordLength), marks: null }];
     const empty = Array.from({ length: Math.max(0, MAX_GUESSES - played.length - active.length) }, () => ({
-      word: ' '.repeat(length),
+      word: ' '.repeat(wordLength),
       marks: null,
     }));
     return [...played, ...active, ...empty];
-  }, [draft, finished, guesses, length, solution]);
+  }, [wordLength, draft, finished, guesses, solution]);
 
   const share = async () => {
     const text = shareText(today, guesses, solution, won);
@@ -187,7 +175,9 @@ export function Wordle({ user, onExit }: GameProps) {
         </button>
         <div className="game-bar-title">
           <strong>Wörtchen</strong>
-          <span>Rätsel #{today}</span>
+          <span>
+            #{today} · {wordLength} Buchstaben
+          </span>
         </div>
         <div className="kopf-knoepfe">
           <RegelnKnopf onClick={() => setZeigeHilfe(true)} />
@@ -197,29 +187,16 @@ export function Wordle({ user, onExit }: GameProps) {
         </div>
       </header>
 
-      <div className="wordle-laengen">
-        <StufenWahl
-          stufen={WORD_LENGTHS.map((l) => ({
-            id: String(l),
-            name: solvedToday(l) ? `${LENGTH_NAMES[l]} ✓` : LENGTH_NAMES[l],
-          }))}
-          aktiv={String(length)}
-          farbe="var(--correct)"
-          label="Wortlänge"
-          onWahl={(id) => chooseLength(Number(id) as WordLength)}
-        />
-      </div>
-
       <div className="wordle-board">
         {message && <div className="toast">{message}</div>}
 
         <div
-          className={`wordle-grid wordle-grid-${length}${shaking ? ' shake' : ''}`}
-          style={{ '--wordle-spalten': length } as CSSProperties}
+          className={`wordle-grid wordle-grid-${wordLength}${shaking ? ' shake' : ''}`}
+          style={{ '--wordle-spalten': wordLength } as CSSProperties}
         >
           {rows.map((row, rowIndex) => (
             <div className="wordle-row" key={rowIndex}>
-              {Array.from({ length }, (_, i) => {
+              {Array.from({ length: wordLength }, (_, i) => {
                 const letter = row.word[i] === ' ' ? '' : row.word[i];
                 const classes = ['tile'];
                 if (row.marks) classes.push(`tile-${row.marks[i]}`);
@@ -269,14 +246,13 @@ export function Wordle({ user, onExit }: GameProps) {
 
       {zeigeHilfe && (
         <Spielregeln titel="Wörtchen" onClose={() => setZeigeHilfe(false)}>
-          <Regeln />
+          <Regeln length={wordLength} />
         </Spielregeln>
       )}
 
       {showStats && (
         <StatsSheet
-          length={length}
-          stats={round.stats ?? EMPTY_STATS}
+          stats={save.stats ?? EMPTY_STATS}
           finished={finished}
           onShare={share}
           onClose={() => setShowStats(false)}
@@ -287,13 +263,11 @@ export function Wordle({ user, onExit }: GameProps) {
 }
 
 function StatsSheet({
-  length,
   stats,
   finished,
   onShare,
   onClose,
 }: {
-  length: WordLength;
   stats: WordleStats;
   finished: boolean;
   onShare: () => void;
@@ -306,7 +280,6 @@ function StatsSheet({
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet" onClick={(event) => event.stopPropagation()}>
         <h2>Statistik</h2>
-        <p className="hint wordle-stats-laenge">{LENGTH_NAMES[length]} Buchstaben</p>
 
         <div className="stat-row">
           <Stat label="Gespielt" value={stats.played} />
@@ -353,15 +326,19 @@ function Stat({ label, value }: { label: string; value: number | string }) {
   );
 }
 
-function Regeln() {
+function Regeln({ length }: { length: number }) {
   return (
     <>
       <p>
-        Errate das Wort des Tages. Oben wählst du, ob es fünf, sechs oder sieben Buchstaben hat; du
-        hast {MAX_GUESSES} Versuche.
+        Errate das Wort des Tages. Heute hat es {length} Buchstaben, du hast {MAX_GUESSES}{' '}
+        Versuche.
       </p>
       <ul>
-        <li>Jeder Versuch muss ein echtes deutsches Wort mit passender Länge sein.</li>
+        <li>
+          Jeden Tag wird ausgelost, ob das Wort fünf, sechs oder sieben Buchstaben hat. Die Zahl der
+          Felder in einer Reihe zeigt es an.
+        </li>
+        <li>Jeder Versuch muss ein echtes deutsches Wort mit {length} Buchstaben sein.</li>
         <li>Nach jedem Versuch färben sich die Felder:</li>
       </ul>
       <ul className="regeln-farben">
@@ -393,18 +370,12 @@ function Regeln() {
 
       <h3>Jeden Tag ein Wort</h3>
       <ul>
+        <li>Um Mitternacht kommt ein neues Rätsel. Alle Profile bekommen dasselbe Wort.</li>
         <li>
-          Um Mitternacht kommt ein neues Rätsel – für jede Länge ein eigenes. Alle Profile bekommen
-          dieselben Wörter.
+          Die Serie zählt gelöste Tage am Stück, egal wie lang das Wort war. Ein verlorenes Rätsel oder ein ausgelassener Tag
+          setzt sie zurück.
         </li>
-        <li>
-          Die Serie zählt gelöste Tage am Stück, für jede Länge für sich. Ein verlorenes Rätsel oder
-          ein ausgelassener Tag setzt sie zurück. Ein ✓ im Umschalter heißt: heute schon gelöst.
-        </li>
-        <li>
-          Unter 📊 stehen Statistik und Verteilung der gewählten Länge; dort lässt sich das Ergebnis
-          auch teilen.
-        </li>
+        <li>Unter 📊 stehen Statistik und Verteilung; dort lässt sich das Ergebnis auch teilen.</li>
       </ul>
     </>
   );

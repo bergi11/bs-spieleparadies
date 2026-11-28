@@ -842,16 +842,6 @@ h3 {
   container-type: size;
 }
 
-.wordle-laengen {
-  display: flex;
-  justify-content: center;
-  padding: 0.5rem 0.75rem 0;
-}
-
-.wordle-laengen .stufen-wahl-knopf {
-  min-width: 5rem;
-}
-
 .wordle-grid {
   display: flex;
   flex-direction: column;

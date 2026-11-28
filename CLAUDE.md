@@ -144,12 +144,14 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
 
 - Fertig: Login, Profile, Launchpad mit Favoriten, Spielstände, Wörtchen (deutsches Wordle)
   und Wortsalat (Buchstabenrad mit Kreuzworträtsel).
-  Wörtchen gibt es mit fünf, sechs und sieben Buchstaben, je mit eigenem
-  Tageswort und eigener Statistik. Die Felder oben im Spielstand sind die fünf
-  Buchstaben (so lagen alte Stände schon), sechs und sieben stehen unter
-  `longer`. Für fünf ist die Lösungsliste von wordle-de kuratiert, für sechs
-  und sieben sind es geläufige Hauptwörter, die `build-words.mjs` mit
-  Sperrliste aus derselben Quelle wie das Galgenmännchen zieht
+  Wörtchen hat jeden Tag ein Rätsel; ob mit fünf, sechs oder sieben
+  Buchstaben, lost `lengthFor` in `wordle/words.ts` fest aus der Rätselnummer
+  aus – für alle Profile gleich. Fünfer-Tage zählen weiter mit der
+  Rätselnummer (dasselbe Wort wie vor dem Auslosen), die längeren Listen
+  rücken nur an ihren eigenen Tagen weiter. Spielstand und Statistik sind
+  dieselben wie vorher. Für fünf ist die Lösungsliste von wordle-de kuratiert,
+  für sechs und sieben sind es geläufige Hauptwörter, die `build-words.mjs`
+  mit Sperrliste aus derselben Quelle wie das Galgenmännchen zieht
   (`scripts/lib/common-nouns.mjs`).
 - Fertig, aber noch wenig gespielt: Clever 4Ever (Würfelspiel, Solo-Variante).
   Regeln, Blattdaten und die getroffenen Annahmen: `docs/clever-4ever.md`.

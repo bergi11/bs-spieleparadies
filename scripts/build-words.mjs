@@ -89,8 +89,8 @@ console.log(`5: ${solutions.length} Lösungswörter, ${valid.size} erlaubte Rate
 
 const LONG_LENGTHS = [6, 7];
 /**
- * So viele Lösungen je Länge – knapp zwei Jahre, bis sich eine wiederholt.
- * Weiter hinten in der Häufigkeitsliste kippt es in Fachwörter und Anglizismen;
+ * So viele Lösungen je Länge. Weil jede Länge nur an etwa jedem dritten Tag
+ * drankommt, reicht das für gut fünf Jahre ohne Wiederholung. Weiter hinten in der Häufigkeitsliste kippt es in Fachwörter und Anglizismen;
  * bis hierhin ist die Liste von Hand gesichtet.
  */
 const LONG_COUNT = 700;

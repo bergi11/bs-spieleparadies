@@ -67,10 +67,53 @@ export function puzzleNumber(date = new Date()): number {
   return Math.floor((local - EPOCH) / DAY_MS);
 }
 
-export function solutionFor(puzzle: number, length: WordLength = 5): string {
+/**
+ * Welche Länge das Rätsel eines Tages hat: ausgelost, aber fest an der
+ * Rätselnummer, damit alle Profile und Geräte dasselbe Wort bekommen.
+ */
+export function lengthFor(puzzle: number): WordLength {
+  // Ein kleiner Integer-Mischer (aus murmur3); aufeinanderfolgende Nummern
+  // landen so unabhängig voneinander auf einer der drei Längen.
+  let h = Math.imul(puzzle ^ 0x5bd1e995, 0x9e3779b1);
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return WORD_LENGTHS[(h >>> 0) % WORD_LENGTHS.length];
+}
+
+/**
+ * Wie viele Tage mit dieser Länge es vor `puzzle` schon gab (ab EPOCH; davor
+ * negativ gezählt). So rückt jede Liste nur an ihren eigenen Tagen weiter
+ * und wiederholt sich erst, wenn sie ganz durch ist.
+ */
+function daysWithLength(puzzle: number, length: WordLength): number {
+  let count = 0;
+  if (puzzle >= 0) {
+    for (let p = 0; p < puzzle; p++) if (lengthFor(p) === length) count++;
+  } else {
+    for (let p = puzzle; p < 0; p++) if (lengthFor(p) === length) count--;
+  }
+  return count;
+}
+
+export function solutionFor(puzzle: number, length: WordLength = lengthFor(puzzle)): string {
   const list = SOLUTIONS[length];
-  // Modulo läuft irgendwann einmal um; negative Tage (vor EPOCH) werden dabei
-  // ebenfalls sauber abgebildet.
-  const index = ((puzzle % list.length) + list.length) % list.length;
+  // Fünf Buchstaben zählen weiter mit der Rätselnummer, wie vor dem Auslosen:
+  // An einem Fünfer-Tag kommt dasselbe Wort wie bisher, und ein am
+  // Umstellungstag begonnenes Rätsel behält seine Lösung.
+  const position = length === 5 ? puzzle : daysWithLength(puzzle, length);
+  const index = ((position % list.length) + list.length) % list.length;
   return list[index];
+}
+
+/**
+ * Lösung zu einem schon begonnenen Rätsel. Bis zum Auslosen hatte jedes Rätsel
+ * fünf Buchstaben; wer am Umstellungstag schon geraten hat, spielt sein Wort
+ * zu Ende, statt mitten im Rätsel ein anderes zu bekommen.
+ */
+export function solutionForGuesses(puzzle: number, guesses: string[]): string {
+  const started = guesses[0]?.length;
+  return solutionFor(puzzle, isWordLength(started) ? started : lengthFor(puzzle));
 }
