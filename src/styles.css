@@ -1913,6 +1913,11 @@ h3 {
 .feld-verloren {
   opacity: 0.3;
 }
+.feld-strich {
+  stroke: var(--muted);
+  stroke-width: 1.2;
+  pointer-events: none;
+}
 
 /* Schon geholter oder gestrichener Bonus. */
 .bonus-erreicht {
