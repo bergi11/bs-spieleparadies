@@ -221,19 +221,6 @@ export function Waudoku({ user, onExit }: GameProps) {
   const gesperrt = useMemo(() => blockiert(raetsel, partie.zellen), [raetsel, partie.zellen]);
 
   /**
-   * Was die vorgemerkten Hunde sperren würden – als ganz schwaches ✕, damit
-   * die Gedankenstütze ihre Folgen gleich zeigt. Nur neue Vormerkungen zählen;
-   * ein Hund, der zum Entfernen vorgemerkt ist, sperrt ja schon wirklich.
-   */
-  const vorgemerktGesperrt = useMemo(() => {
-    const neu = vorgemerkt.filter((feld) => partie.zellen[feld] !== HUND);
-    if (neu.length === 0) return null;
-    const gedacht = [...partie.zellen];
-    neu.forEach((feld) => (gedacht[feld] = HUND));
-    return blockiert(raetsel, gedacht);
-  }, [raetsel, partie.zellen, vorgemerkt]);
-
-  /**
    * Gedachte Hunde eines Tipps mit ihrer Nummer. Ihre Felder leuchten nicht
    * mit: Das Leuchten gehört den Feldern, auf die es im Schluss ankommt, und
    * sonst wäre nicht zu sehen, wo die Annahme sitzt.
@@ -636,12 +623,6 @@ export function Waudoku({ user, onExit }: GameProps) {
               // Es ist blasser, damit man es von den eigenen unterscheidet.
               inhalt = (
                 <span className="wau-kreuz wau-kreuz-auto">
-                  <Kreuz />
-                </span>
-              );
-            } else if (vorgemerktGesperrt?.[feld]) {
-              inhalt = (
-                <span className="wau-kreuz wau-kreuz-vormerk">
                   <Kreuz />
                 </span>
               );
