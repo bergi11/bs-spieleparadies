@@ -181,6 +181,8 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     Daumen sonst zu leicht vertippt. Vormerken lassen sich mehrere Hunde als
     Gedankenstütze; der Knopf setzt alle zusammen, „Abbrechen“ verwirft alle.
     Die Vormerkungen sind reiner Oberflächenzustand, nicht im Spielstand.
+    Was vorgemerkte Hunde sperren würden, zeigt das Brett als ganz schwaches,
+    gestricheltes ✕ (`vorgemerktGesperrt`) – abgeleitet wie das blasse ✕.
     Tipps, die von einem gedachten Hund ausgehen (Annahme, „fegt leer“),
     zeigen ihn blass und gestrichelt auf dem Brett, Ketten nummeriert wie im
     Text (`gedachteHunde`, `GEDACHT_NR`). Felder, die ein Hund sperrt, zeigt das

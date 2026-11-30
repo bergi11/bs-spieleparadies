@@ -3942,6 +3942,23 @@ h3 {
   color: rgb(0 0 0 / 0.22);
 }
 
+/* Gesperrt nur durch einen vorgemerkten Hund: noch schwächer als das
+   automatische ✕ und gestrichelt – es ist eine Überlegung, kein Stand. */
+.wau-kreuz-vormerk {
+  color: rgb(0 0 0 / 0.14);
+  animation: wau-vormerk-ein 0.25s ease-out both;
+}
+
+.wau-kreuz-vormerk .wau-kreuz-bild {
+  stroke-dasharray: 1.2 1;
+}
+
+@keyframes wau-vormerk-ein {
+  from {
+    opacity: 0;
+  }
+}
+
 /* --- Gedachter Hund eines Tipps: „wenn hier einer säße …“. Blass und
    gestrichelt umrandet, damit er sich von echten und vorgemerkten Hunden
    abhebt. Das ✕, das der Tipp setzt, liegt darüber – der gedachte Hund wird
@@ -4365,6 +4382,7 @@ h3 {
   .wau-herzen span,
   .wau-hund-aufgedeckt,
   .wau-kreuz-tipp,
+  .wau-kreuz-vormerk,
   .wau-gedacht,
   .wau-hund-vorgemerkt,
   .wau-hund-wackelt,
