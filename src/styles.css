@@ -3937,6 +3937,68 @@ h3 {
   color: rgb(0 0 0 / 0.22);
 }
 
+/* --- Gedachter Hund eines Tipps: „wenn hier einer säße …“. Blass und
+   gestrichelt umrandet, damit er sich von echten und vorgemerkten Hunden
+   abhebt. Das ✕, das der Tipp setzt, liegt darüber – der gedachte Hund wird
+   sichtbar durchgestrichen. --- */
+
+.wau-feld > .wau-kreuz {
+  position: relative;
+  z-index: 1;
+}
+
+/* Rund auch in Feldern, die nicht quadratisch sind – solange der Tipptext
+   steht, wird das Brett niedriger als breit. */
+.wau-gedacht {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  height: 90%;
+  max-width: 90%;
+  aspect-ratio: 1;
+  border: 2px dashed rgb(255 255 255 / 0.95);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.3);
+  pointer-events: none;
+  animation: wau-gedacht 1.2s ease-in-out infinite alternate;
+}
+
+/* Absolut statt als Rasterkind: Eine Prozentgröße im Raster bezöge sich auf
+   eine Spur, die selbst erst vom Inhalt abhängt, und der Hund schrumpfte. */
+.wau-gedacht .wau-kopf {
+  position: absolute;
+  inset: 8%;
+  width: auto;
+  height: auto;
+  opacity: 0.9;
+}
+
+.wau-gedacht-nr {
+  position: absolute;
+  top: -12%;
+  right: -12%;
+  display: grid;
+  place-items: center;
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--wau-dunkel);
+  font-weight: 700;
+  font-size: calc(26cqi / var(--n));
+  line-height: 1;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+}
+
+@keyframes wau-gedacht {
+  from {
+    transform: scale(0.9);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
 /* --- Vormerkung per Doppeltipp: Der Hund steht halb durchsichtig im Feld
    und wartet auf „Hund setzen“. --- */
 
@@ -4298,6 +4360,7 @@ h3 {
   .wau-herzen span,
   .wau-hund-aufgedeckt,
   .wau-kreuz-tipp,
+  .wau-gedacht,
   .wau-hund-vorgemerkt,
   .wau-hund-wackelt,
   .wau-hund .wau-kopf,

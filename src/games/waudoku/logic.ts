@@ -808,6 +808,26 @@ export function hinweisZiele(hinweis: Hinweis): number[] {
   }
 }
 
+/**
+ * Felder, auf denen ein Tipp nur *gedacht* einen Hund setzt: die Annahme und
+ * die Hunde, die sie nach sich zieht, oder die Felder, deren Hund eine
+ * Einheit leerfegen würde. Das Spiel zeigt dort einen blassen Hund, damit man
+ * die Überlegung auf dem Brett sieht und nicht nur ein neues ✕.
+ */
+export function gedachteHunde(hinweis: Hinweis): number[] {
+  switch (hinweis.art) {
+    case 'annahme':
+      return [hinweis.feld, ...hinweis.kette.map((k) => k.hund)];
+    case 'fegtLeer':
+      return hinweis.weg;
+    default:
+      return [];
+  }
+}
+
+/** Nummern der gedachten Hunde – im Text wie auf dem Brett. */
+export const GEDACHT_NR = ['①', '②', '③', '④', '⑤'];
+
 const ZAHLWORT = ['null', 'eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun'];
 
 function aufzaehlen(teile: string[]): string {
@@ -842,14 +862,16 @@ export function hinweisText(hinweis: Hinweis, n: number, bereichName: (b: number
     case 'annahme': {
       const schritte = hinweis.kette.map(
         (k, i) =>
-          `${i === 0 ? 'Dann' : 'Daraufhin'} bliebe ${inName(k.einheit)} nur ein Feld, und dort ` +
-          'müsste der nächste Hund sitzen.',
+          `${i === 0 ? 'Dann' : 'Daraufhin'} bliebe ${inName(k.einheit)} nur ein Feld, ` +
+          `also müsste dort Hund ${GEDACHT_NR[i + 1]} sitzen.`,
       );
       return [
-        'Angenommen, auf dem markierten Feld säße ein Hund.',
+        `Angenommen, in ${ort(hinweis.feld)} säße ein Hund – der blasse Hund ` +
+          `${GEDACHT_NR[0]}.`,
         ...schritte,
-        `${schritte.length ? 'Am Ende' : 'Dann'} bliebe ${inName(hinweis.leer)} kein Platz mehr ` +
-          'für einen Hund. Also sitzt hier keiner – das Feld bekommt ein ✕.',
+        `${schritte.length ? 'Am Ende' : 'Dann'} bliebe ${inName(hinweis.leer)} (leuchtet) ` +
+          `kein Platz mehr für einen Hund. Also sitzt auf ${GEDACHT_NR[0]} keiner – das Feld ` +
+          'bekommt ein ✕.',
       ].join(' ');
     }
 
@@ -865,9 +887,9 @@ export function hinweisText(hinweis: Hinweis, n: number, bereichName: (b: number
     case 'fegtLeer': {
       const eins = hinweis.weg.length === 1;
       return (
-        `Ein Hund auf ${eins ? 'dem markierten Feld' : 'einem der markierten Felder'} würde ` +
-        `alle freien Felder ${inName(hinweis.ziel)} sperren – dann bliebe dort kein Platz für ` +
-        `einen Hund. ${eins ? 'Das Feld bekommt' : 'Die Felder bekommen'} ein ✕.`
+        `Ein Hund ${eins ? `in ${ort(hinweis.weg[0])}` : 'auf einem der Felder'} mit dem ` +
+        `blassen Hund würde alle freien Felder ${inName(hinweis.ziel)} sperren (sie leuchten) – ` +
+        `dann bliebe dort kein Platz für einen Hund. ${eins ? 'Das Feld bekommt' : 'Die Felder bekommen'} ein ✕.`
       );
     }
 

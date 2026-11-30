@@ -178,7 +178,12 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     außerhalb des Startfelds, damit Tipp und Doppeltipp unberührt bleiben).
     Ein Doppeltipp merkt einen Hund nur vor –
     gesetzt wird er erst mit dem Knopf unter dem Brett, weil man sich mit dem
-    Daumen sonst zu leicht vertippt. Felder, die ein Hund sperrt, zeigt das
+    Daumen sonst zu leicht vertippt. Vormerken lassen sich mehrere Hunde als
+    Gedankenstütze; der Knopf setzt alle zusammen, „Abbrechen“ verwirft alle.
+    Die Vormerkungen sind reiner Oberflächenzustand, nicht im Spielstand.
+    Tipps, die von einem gedachten Hund ausgehen (Annahme, „fegt leer“),
+    zeigen ihn blass und gestrichelt auf dem Brett, Ketten nummeriert wie im
+    Text (`gedachteHunde`, `GEDACHT_NR`). Felder, die ein Hund sperrt, zeigt das
     Spiel als blasses ✕; sie werden abgeleitet, nicht gespeichert. Drei Leckerlis;
     jeder Fehler und jeder Tipp kostet eins und ein Viertel der Punkte
     (100/200/400 je Schwierigkeit, aufsummiert für die Bestenliste). Erst ein
