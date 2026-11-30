@@ -203,4 +203,6 @@ Würfel und eine ganze Partie mit festem Zufall.
 
 - Die Aktionsleisten sind nicht als Ganzes zu sehen, nur die einsetzbaren
   Aktionen. Bei „Beliebige Zahl“ zeigt der Knopf, welche Zahlen gehen.
-- Keine Regelseite im Spiel.
+
+Die Regeln stehen im Spiel hinter dem ? in der Kopfzeile (`regeln.tsx`).
+Ändert sich eine Regel, gehört das Regelblatt mit angepasst.

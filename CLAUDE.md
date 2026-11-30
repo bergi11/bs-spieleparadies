@@ -94,6 +94,10 @@ pro Profil, keine privaten Inhalte, keine Zugriffsprüfung anhand des Profils.
    Kann ein Stand, der offline auf zwei Geräten weitergespielt wurde, mehr
    verlieren als ein paar Züge (Serien, Statistik), braucht der Eintrag eine
    `merge`-Funktion – siehe Wörtchen.
+5. Ein Regelblatt hinter dem ? in der Kopfzeile: `RegelnKnopf` und
+   `Spielregeln` aus `src/components/Spielregeln.tsx`, der Inhalt als
+   `Regeln`-Komponente im Spiel. Hört das Spiel auf die Tastatur, muss es
+   Tastendrücke ignorieren, solange das Blatt offen ist.
 
 Die Spiel-ID ist der Schlüssel in der Datenbank. Einmal veröffentlicht, wird
 sie nicht mehr umbenannt.
@@ -169,7 +173,10 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     bringen eine Bombe (räumt 3x3).
   - Waudoku – nach dem Vorbild von Meowdoku, mit Hunden: je Zeile, Spalte
     und farbigem Bereich genau ein Hund, keine zwei berühren sich (auch nicht
-    über Eck). Tippen setzt ein ✕, ein Doppeltipp merkt einen Hund nur vor –
+    über Eck). Tippen setzt ein ✕, Wischen kreuzt mehrere Felder auf einmal
+    (das Startfeld entscheidet, ob der Wisch setzt oder löscht; er beginnt erst
+    außerhalb des Startfelds, damit Tipp und Doppeltipp unberührt bleiben).
+    Ein Doppeltipp merkt einen Hund nur vor –
     gesetzt wird er erst mit dem Knopf unter dem Brett, weil man sich mit dem
     Daumen sonst zu leicht vertippt. Felder, die ein Hund sperrt, zeigt das
     Spiel als blasses ✕; sie werden abgeleitet, nicht gespeichert. Drei Leckerlis;
@@ -195,7 +202,47 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     Der Erzeuger ist hier TypeScript und importiert den Solver direkt, statt
     ihn zu kopieren.
 
-  Die drei Logikspiele folgen demselben Muster: Der Erzeuger nimmt nur Rätsel
+  - Sudoku – klassisch 9×9, Spiel-ID `sudoku`. Leicht, Mittel und Schwer mit
+    derselben Stufenwahl wie Waudoku (`src/components/StufenWahl.tsx`); auch
+    Tippkasten (`TippBox`) und Rückfrage-Knopf (`src/lib/useRueckfrage.ts`)
+    teilen sich beide. Jede Ziffer hat ihre Farbe (`--sdk-1` bis `--sdk-9`,
+    mit eigenen Werten fürs helle Schema). Ein Druck auf ein leeres Feld öffnet
+    ringsum ein Zahlenrad: antippen, oder halten und in Richtung der Ziffer
+    wischen – gewählt wird nach der Richtung. Blass sind nur Ziffern, die
+    schon alle neunmal auf dem Brett stehen (`fertigeZiffern`). Ziffern aus
+    Zeile, Spalte oder Block abzublenden, machte das Spiel im Test zu leicht –
+    das nicht wieder einbauen.
+    Umschalter Zahl/Notiz; eine Zahl wird erst nach Bestätigung unter dem
+    Brett eingetragen, Notizen sofort. Leben, Tipps, Punkte (100/200/400) und
+    der Lernweg nach Aufgeben oder Verlieren laufen wie bei Waudoku. Eine
+    falsche Zahl kostet ein Leben, wird nicht eingetragen und verrät nicht die
+    richtige; sie gilt danach in dem Feld als gestrichen (`gestrichen` in der
+    Partie, das Gedächtnis für Tipps und Fehler). Der Solver in `logic.ts`
+    rechnet mit Kandidaten, Stufen: 1 Einzelne, 2 Block/Zeile, 3 Paare und
+    Dreier, 4 X-Wing und Schwertfisch. Leicht ist Stufe 1, Mittel Stufe 2,
+    Schwer Stufe 3 oder 4. Die Notizen des Spielers zählen für Tipps nicht als
+    Wissen – nur eine fehlende richtige Ziffer darin wird zuerst korrigiert.
+    Rätsel in Auflagen wie bei Waudoku, Nummern ab 1.
+
+  - Schachmatt – Matt-Rätsel, Spiel-ID `chess`. Matt in 1, 2 und 3 als
+    Leicht, Mittel und Schwer. Die Stellungen kommen aus der Rätsel-Datenbank
+    von Lichess (CC0), Einzelheiten in `docs/schachmatt.md`. Statt einer
+    Engine gibt es in `logic.ts` einen vollständigen Zuggenerator (Perft-geprüft)
+    und eine Matt-Suche, die bei so kurzen Matts einfach alles durchprobiert.
+    Daraus kommt alles Weitere: Jeder Zug, der das Matt rechtzeitig erzwingt,
+    zählt, nicht nur der von Lichess; ein falscher wird mit seiner Widerlegung
+    erklärt (`fehlerErklaerung`), ein Matt mit Fluchtfeldern und Deckern
+    (`mattErklaerung`); der Gegner spielt die zäheste Verteidigung. Züge,
+    Schachgeber, Decker und Felder in den Erklärungen sind Verweise: Die
+    Texte werden mit `⟦Text|Code⟧` gebaut und von `erklaerung` in `teile`
+    zerlegt; ein Tipp darauf zeigt nur diesen Zug oder Schlag auf dem Brett,
+    ein zweiter wieder die ganze Erklärung. Gezogen
+    wird erst nach Bestätigung unter dem Brett. Leben, Punkte und Lernweg wie
+    bei Sudoku; ein Tipp verrät erst die Figur, der zweite spielt den Zug.
+    Derselbe Fehler kostet nur einmal (`falsch` in der Partie). Die Figuren
+    sind eigene SVGs (`figuren.tsx`), keine Unicode-Zeichen.
+
+  Die Logikspiele folgen demselben Muster: Der Erzeuger nimmt nur Rätsel
   auf, die ein Solver ohne Raten löst. Derselbe Solver steht im Regelkern des
   Spiels, und das Prüfskript schickt ihn über die fertigen Daten – so können
   Erzeuger und Spiel nicht auseinanderlaufen.
@@ -205,7 +252,8 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
   `npm run check:clever3`,
   `npm run check:intersections`, `npm run check:skyscrapers`,
   `npm run check:nonograms`, `npm run check:bridges`,
-  `npm run check:crossword`, `npm run check:blocks` und `npm run check:waudoku`.
+  `npm run check:crossword`, `npm run check:blocks`, `npm run check:waudoku`,
+  `npm run check:sudoku` und `npm run check:chess`.
 - Die JSON-Dateien unter `src/games/*/` sind erzeugt, nicht handgepflegt:
   `npm run words` für Wörtchen, `npm run words:puzzle` für die Level von
   Wortsalat, `npm run words:hangman` für die Rätselwörter des Galgenmännchens,
@@ -214,7 +262,10 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
   `npm run puzzles:nonograms` für die Bilder des Bildgitters – die Zeichnungen
   selbst stehen im Skript – und `npm run puzzles:bridges` für die Inselkarten,
   `npm run puzzles:crossword` für die Kreuzwortgitter,
-  `npm run puzzles:waudoku` für die Bereichsgitter von Waudoku.
+  `npm run puzzles:waudoku` für die Bereichsgitter von Waudoku,
+  `npm run puzzles:sudoku` für die Sudoku-Rätsel,
+  `npm run puzzles:chess` für die Schachrätsel (braucht für eine neue Auflage
+  die Lichess-CSV, siehe `docs/schachmatt.md`).
   Nie direkt bearbeiten – Änderungen gehören ins jeweilige Skript unter
   `scripts/`. Das gilt genauso für die PNG-Icons unter `public/`:
   `npm run icons` zeichnet sie aus derselben Geometrie wie `icon.svg`.

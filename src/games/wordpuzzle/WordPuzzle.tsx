@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GameProps } from '../registry';
 import { useGameSave } from '../../lib/useGameSave';
+import { RegelnKnopf, Spielregeln } from '../../components/Spielregeln';
 import { buildCells, classify, isComplete, shuffle, wheelPositions, type Level } from './logic';
 import levelData from './levels.json';
 
@@ -35,6 +36,7 @@ export function WordPuzzle({ user, onExit }: GameProps) {
   const [picked, setPicked] = useState<number[]>([]);
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [zeigeHilfe, setZeigeHilfe] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
 
   /**
@@ -176,7 +178,7 @@ export function WordPuzzle({ user, onExit }: GameProps) {
 
   return (
     <div className="game">
-      <header className="game-bar">
+      <header className="game-bar game-bar-raster">
         <button className="icon-button" onClick={onExit} aria-label="Zurück zum Launchpad">
           ←
         </button>
@@ -186,8 +188,11 @@ export function WordPuzzle({ user, onExit }: GameProps) {
             Level {level.id} · {found.length}/{level.words.length}
           </span>
         </div>
-        <div className="bonus-count" title="Gesammelte Bonuswörter">
-          ✦ {save.bonusTotal ?? 0}
+        <div className="kopf-knoepfe">
+          <div className="bonus-count" title="Gesammelte Bonuswörter">
+            ✦ {save.bonusTotal ?? 0}
+          </div>
+          <RegelnKnopf onClick={() => setZeigeHilfe(true)} />
         </div>
       </header>
 
@@ -295,6 +300,12 @@ export function WordPuzzle({ user, onExit }: GameProps) {
         <div className="save-warning">Spielstand konnte nicht gespeichert werden.</div>
       )}
 
+      {zeigeHilfe && (
+        <Spielregeln titel="Wortsalat" onClose={() => setZeigeHilfe(false)}>
+          <Regeln />
+        </Spielregeln>
+      )}
+
       {done && (
         <div className="sheet-backdrop">
           <div className="sheet">
@@ -320,5 +331,39 @@ export function WordPuzzle({ user, onExit }: GameProps) {
         </div>
       )}
     </div>
+  );
+}
+
+function Regeln() {
+  return (
+    <>
+      <p>Lege aus den Buchstaben im Rad Wörter und fülle damit das Kreuzworträtsel darüber.</p>
+      <ul>
+        <li>
+          Setz den Finger auf einen Buchstaben und zieh ohne abzusetzen von Buchstabe zu Buchstabe.
+          Beim Loslassen wird das Wort geprüft.
+        </li>
+        <li>
+          Ein Wort hat mindestens drei Buchstaben. Jeder Buchstabe im Rad zählt einmal pro Wort.
+        </li>
+        <li>Vertippt? Zieh zurück auf den vorletzten Buchstaben – der letzte fällt wieder weg.</li>
+        <li>
+          Steht das Wort im Rätsel, deckt es seine Felder auf. Wo sich Wörter kreuzen, verrät ein
+          gefundenes Wort schon Buchstaben des anderen.
+        </li>
+        <li>Mit ⟳ mischst du die Buchstaben neu – oft springt einem dann ein Wort ins Auge.</li>
+      </ul>
+
+      <h3>Level und Bonuswörter</h3>
+      <ul>
+        <li>
+          Ein Level ist geschafft, wenn alle Wörter im Rätsel stehen. Dann geht es zum nächsten.
+        </li>
+        <li>
+          Gültige Wörter, die nicht im Rätsel vorkommen, sind Bonuswörter. Sie stehen unter dem
+          Gitter und werden oben rechts bei ✦ über alle Level gesammelt.
+        </li>
+      </ul>
+    </>
   );
 }

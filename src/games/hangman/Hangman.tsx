@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { GameProps } from '../registry';
 import { useGameSave } from '../../lib/useGameSave';
+import { RegelnKnopf, Spielregeln } from '../../components/Spielregeln';
 import { MAX_WRONG, drawnParts, outcome, positionsOf, wrongCount, type Outcome, type Part } from './logic';
 import { pickWord } from './words';
 
@@ -84,6 +85,7 @@ export function Hangman({ user, onExit }: GameProps) {
   const [flight, setFlight] = useState<Flight | null>(null);
   const [showResult, setShowResult] = useState(false);
   const [showStats, setShowStats] = useState(false);
+  const [zeigeHilfe, setZeigeHilfe] = useState(false);
 
   const boardRef = useRef<HTMLDivElement>(null);
   const keyRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -199,12 +201,12 @@ export function Hangman({ user, onExit }: GameProps) {
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       // Liegt ein Blatt über dem Spiel, gehört die Tastatur ihm.
-      if (showStats || showResult) return;
+      if (showStats || showResult || zeigeHilfe) return;
       if (/^[a-zA-Z]$/.test(event.key)) press(event.key.toUpperCase());
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [press, showResult, showStats]);
+  }, [press, showResult, showStats, zeigeHilfe]);
 
   const newRound = useCallback(() => {
     const next = pickWord(word);
@@ -234,7 +236,7 @@ export function Hangman({ user, onExit }: GameProps) {
 
   return (
     <div className="game">
-      <header className="game-bar">
+      <header className="game-bar game-bar-raster">
         <button className="icon-button" onClick={onExit} aria-label="Zurück zum Launchpad">
           ←
         </button>
@@ -242,9 +244,12 @@ export function Hangman({ user, onExit }: GameProps) {
           <strong>Galgenmännchen</strong>
           <span>{surrendered ? 'Aufgegeben' : `${wrong}/${MAX_WRONG} Fehler`}</span>
         </div>
-        <button className="icon-button" onClick={() => setShowStats(true)} aria-label="Statistik">
-          📊
-        </button>
+        <div className="kopf-knoepfe">
+          <RegelnKnopf onClick={() => setZeigeHilfe(true)} />
+          <button className="icon-button" onClick={() => setShowStats(true)} aria-label="Statistik">
+            📊
+          </button>
+        </div>
       </header>
 
       <div className={dead ? 'hangman-board hangman-board-dead' : 'hangman-board'} ref={boardRef}>
@@ -379,6 +384,12 @@ export function Hangman({ user, onExit }: GameProps) {
         </div>
       )}
 
+      {zeigeHilfe && (
+        <Spielregeln titel="Galgenmännchen" onClose={() => setZeigeHilfe(false)}>
+          <Regeln />
+        </Spielregeln>
+      )}
+
       {showStats && (
         <StatsSheet
           stats={stats}
@@ -471,5 +482,38 @@ function Stat({ label, value }: { label: string; value: number | string }) {
       <strong>{value}</strong>
       <span>{label}</span>
     </div>
+  );
+}
+
+function Regeln() {
+  return (
+    <>
+      <p>Errate das gesuchte Wort Buchstabe für Buchstabe, bevor das Männchen hängt.</p>
+      <ul>
+        <li>Gesucht ist ein deutsches Hauptwort mit 5 bis 12 Buchstaben, ohne Ä, Ö, Ü und ß.</li>
+        <li>
+          Tippe auf einen Buchstaben. Steckt er im Wort, erscheint er an jeder Stelle, an der er
+          vorkommt.
+        </li>
+        <li>Steckt er nicht darin, kommt ein Strich ans Bild – erst der Galgen, dann die Figur.</li>
+        <li>
+          Du hast {MAX_WRONG} Fehlversuche. Beim {MAX_WRONG}. Fehler hängt er, und das Wort wird
+          aufgedeckt.
+        </li>
+        <li>
+          Geratene Buchstaben sind auf der Tastatur gesperrt: grün, wenn sie im Wort stecken, grau,
+          wenn nicht.
+        </li>
+      </ul>
+
+      <h3>Serie und Aufgeben</h3>
+      <ul>
+        <li>Die Serie zählt gerettete Wörter am Stück. Ein verlorenes Wort setzt sie zurück.</li>
+        <li>
+          Aufgeben geht über 📊, sobald du den ersten Buchstaben geraten hast. Es zählt wie ein
+          verlorenes Wort.
+        </li>
+      </ul>
+    </>
   );
 }
