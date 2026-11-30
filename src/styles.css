@@ -2001,6 +2001,14 @@ h3 {
 .feld-verloren {
   opacity: 0.3;
 }
+/* Allgemeine Wertungs- und Regelhinweise stehen im Kasten; was frei steht,
+   gehört zum Feld oder zur Reihe daneben. */
+.erklaer-kasten {
+  fill: var(--surface);
+  stroke: var(--border);
+  stroke-width: 0.5;
+}
+
 .feld-strich {
   stroke: var(--muted);
   stroke-width: 1.2;

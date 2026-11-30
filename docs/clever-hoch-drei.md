@@ -194,6 +194,11 @@ Wo die Anleitung offen lässt, gilt:
   Braun stehen als eigene Skala über den Feldern (Kreuze → Punkte), nicht über
   den einzelnen Feldern wie auf dem Blatt – zweizeilig sähen sie sonst wie
   Feldwerte aus. Übersprungene Felder sind durchgestrichen, Boni an ihnen blass.
+  Allgemeine Wertungs- und Regelhinweise stehen in allen Bereichen in einem
+  Kasten (Punkte je Reihe in Gelb und Türkis, Skala in Braun, Regeln und
+  Randpunkte in Blau). Frei stehen nur Werte, die zu dem Feld oder der Reihe
+  daneben gehören: Reihenpunkte rechts, Punkte über den blauen Feldern,
+  Faktoren in Pink.
 
 `npm run check:clever3` prüft die Beispiele der Anleitung (Gelb 24, Türkis 15,
 Blau 30), die Zugregeln je Bereich, die Aktionsleisten, die Herkunft der

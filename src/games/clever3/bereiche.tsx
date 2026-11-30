@@ -1,4 +1,4 @@
-import { braunLetztes, punkteBlau, punkteBraun, tuerkisFarbig, type Blatt } from './logic';
+import { braunLetztes, punkteBlau, tuerkisFarbig, type Blatt } from './logic';
 import {
   BLAU_BONI_LINKS,
   BLAU_BONI_RECHTS,
@@ -128,13 +128,62 @@ function KreuzFeld({
   );
 }
 
+/**
+ * Kasten für allgemeine Wertungs- und Regelhinweise. Was ohne Kasten steht,
+ * gehört zu dem Feld oder der Reihe daneben – so lassen sich etwa die
+ * Punkte über einem blauen Feld nicht mit einer Punktetabelle verwechseln,
+ * die nur nach Anzahl der Kreuze geht.
+ */
+function ErklaerKasten({ x, y, breite, hoehe }: { x: number; y: number; breite: number; hoehe: number }) {
+  return <rect x={x} y={y} width={breite} height={hoehe} rx={3} className="erklaer-kasten" />;
+}
+
+/** Punkte je Anzahl Kreuze, als Tabelle im Kasten. */
+function PunkteTabelle({
+  x,
+  y,
+  breite,
+  punkte,
+  titel,
+}: {
+  x: number;
+  y: number;
+  breite: number;
+  /** Index = Anzahl Kreuze; Index 0 wird nicht gezeigt. */
+  punkte: number[];
+  titel: string;
+}) {
+  const werte = punkte.slice(1);
+  const S = (breite - 4) / werte.length;
+  return (
+    <g>
+      <ErklaerKasten x={x} y={y} breite={breite} hoehe={19} />
+      <text x={x + breite / 2} y={y + 5} className="spaltenwert klein" textAnchor="middle" dominantBaseline="central">
+        {titel}
+      </text>
+      {werte.map((p, i) => (
+        <text
+          key={i}
+          x={x + 2 + i * S + S / 2}
+          y={y + 13.5}
+          className="spaltenwert klein"
+          textAnchor="middle"
+          dominantBaseline="central"
+        >
+          {i + 1}✕ {p}
+        </text>
+      ))}
+    </g>
+  );
+}
+
 // ------------------------------------------------------------------- Gelb
 
 export function GelbAnsicht({ blatt, ziele, onZiel }: Props) {
   const Z = 21;
   const B = 11; // Platz für die Boni zwischen den Reihen
   const links = 14;
-  const oben = 12;
+  const oben = 23;
   const rechts = 18;
   const breite = links + 6 * Z + rechts;
   const hoehe = oben + 3 * Z + 2 * B + 2;
@@ -145,12 +194,8 @@ export function GelbAnsicht({ blatt, ziele, onZiel }: Props) {
 
   return (
     <svg className="bereich bereich-gelb" viewBox={`0 0 ${breite} ${hoehe}`}>
-      {/* Punkte je Reihe nach Anzahl der Kreuze, wie auf dem Blatt über dem Bereich. */}
-      {GELB_PUNKTE.slice(1).map((p, c) => (
-        <text key={c} x={links + c * Z + Z / 2} y={oben / 2} className="spaltenwert klein" textAnchor="middle" dominantBaseline="central">
-          {c + 1}✕: {p}
-        </text>
-      ))}
+      {/* Die Tabelle gilt für jede Reihe und hängt nicht an den Spalten darunter. */}
+      <PunkteTabelle x={links} y={1} breite={6 * Z} punkte={GELB_PUNKTE} titel="Punkte je Reihe nach Anzahl Kreuze" />
 
       {['I', 'II', 'III'].map((zeichen, r) => (
         <text key={r} x={links / 2} y={reiheY(r) + Z / 2} className="reihen-marke" textAnchor="middle" dominantBaseline="central">
@@ -201,7 +246,7 @@ export function GelbAnsicht({ blatt, ziele, onZiel }: Props) {
 
 export function TuerkisAnsicht({ blatt, ziele, onZiel }: Props) {
   const Z = 18;
-  const oben = 11;
+  const oben = 23;
   const rechts = 30;
   const breite = 6 * Z + rechts;
   const hoehe = oben + 5 * Z + 14;
@@ -213,11 +258,7 @@ export function TuerkisAnsicht({ blatt, ziele, onZiel }: Props) {
 
   return (
     <svg className="bereich bereich-tuerkis" viewBox={`0 0 ${breite} ${hoehe}`}>
-      {TUERKIS_PUNKTE.slice(1).map((p, c) => (
-        <text key={c} x={c * Z + Z / 2} y={oben / 2} className="spaltenwert klein" textAnchor="middle" dominantBaseline="central">
-          {c + 1}✕: {p}
-        </text>
-      ))}
+      <PunkteTabelle x={0} y={1} breite={6 * Z} punkte={TUERKIS_PUNKTE} titel="Punkte je Reihe nach Anzahl Kreuze" />
 
       {blatt.tuerkis.map((reihe, r) =>
         reihe.map((gekreuzt, c) => (
@@ -260,7 +301,8 @@ export function BlauAnsicht({ blatt, ziele, onZiel }: Props) {
   const Z = 20;
   const oben = 11;
   const breite = (2 * BLAU_FELDER + 1) * Z;
-  const hoehe = oben + Z + 24;
+  const unten = oben + Z + 12; // Oberkante des Erklärkastens
+  const hoehe = unten + 21;
 
   const blauZiele = zieleIn(ziele, 'blau');
   // Linke Felder stehen auf dem Blatt gespiegelt: das äußerste ganz links.
@@ -313,14 +355,17 @@ export function BlauAnsicht({ blatt, ziele, onZiel }: Props) {
       <text x={BLAU_FELDER * Z + Z / 2} y={oben + Z / 2} className="feld-wert" textAnchor="middle" dominantBaseline="central">
         {BLAU_MITTE}
       </text>
-      <text x={BLAU_FELDER * Z + Z / 2} y={oben / 2} className="spaltenwert" textAnchor="middle" dominantBaseline="central">
-        ← −1 +1 →
-      </text>
 
       {seite(blatt.blauRechts, BLAU_BONI_RECHTS, spalteRechts, 'rechts')}
 
-      <text x={breite / 2} y={oben + Z + 17} className="diagonal-hinweis" textAnchor="middle" dominantBaseline="central">
-        Blau + Weiß · 7 setzt neu an · je 2–4 und 10–12: +4 ({randZahlen}×) · {punkteBlau(blatt)} P.
+      {/* Die Punkte über den Feldern zählen nur für das äußerste je Seite;
+          alles Allgemeine steht im Kasten darunter. */}
+      <ErklaerKasten x={1} y={unten} breite={breite - 2} hoehe={19} />
+      <text x={breite / 2} y={unten + 5.5} className="diagonal-hinweis" textAnchor="middle" dominantBaseline="central">
+        Blau + Weiß · links −1, rechts +1 · eine 7 geht immer
+      </text>
+      <text x={breite / 2} y={unten + 13.5} className="diagonal-hinweis" textAnchor="middle" dominantBaseline="central">
+        Punkte: äußerstes Feld je Seite + 4 je Zahl 2–4 und 10–12 ({randZahlen}×) = {punkteBlau(blatt)}
       </text>
     </svg>
   );
@@ -333,10 +378,10 @@ export function BraunAnsicht({ blatt, ziele, onZiel }: Props) {
   // auf dem Handy zu klein zum Antippen.
   const Z = 20;
   const L = 6; // Lücke zwischen den Dreiergruppen
-  const skala = 22; // Punkteskala oben
+  const skala = 30; // Punkteskala oben
   const zeile = Z + 12; // Höhe einer Feldzeile samt Boni
   const breite = 6 * Z + L;
-  const hoehe = skala + 2 * zeile + 8;
+  const hoehe = skala + 2 * zeile;
   const x = (i: number) => (i % 6) * Z + (Math.floor(i / 3) % 2) * L;
   const y = (i: number) => skala + Math.floor(i / 6) * zeile;
 
@@ -352,17 +397,18 @@ export function BraunAnsicht({ blatt, ziele, onZiel }: Props) {
           Über den Feldern gelesen sähe die Skala aus wie Feldwerte – wer
           überspringt, bekäme scheinbar die Punkte des Feldes. Deshalb als
           eigene Skala, die aktuelle Anzahl hervorgehoben. */}
-      <text x={0} y={4} className="spaltenwert klein" dominantBaseline="central">
-        Kreuze → Punkte
+      <ErklaerKasten x={0.5} y={0.5} breite={breite - 1} hoehe={26} />
+      <text x={breite / 2} y={5} className="spaltenwert klein" textAnchor="middle" dominantBaseline="central">
+        Kreuze → Punkte · nur nach rechts
       </text>
       {BRAUN_PUNKTE.slice(1).map((p, i) => (
         <g key={`s${i}`}>
-          <text x={i * S + S / 2} y={11} className="spaltenwert klein" textAnchor="middle" dominantBaseline="central">
+          <text x={i * S + S / 2} y={12} className="spaltenwert klein" textAnchor="middle" dominantBaseline="central">
             {i + 1}
           </text>
           <text
             x={i * S + S / 2}
-            y={17}
+            y={19.5}
             className={`spaltenwert${i + 1 === anzahl ? ' spaltenwert-voll' : ''}`}
             textAnchor="middle"
             dominantBaseline="central"
@@ -400,10 +446,6 @@ export function BraunAnsicht({ blatt, ziele, onZiel }: Props) {
           />
         );
       })}
-
-      <text x={breite / 2} y={hoehe - 4} className="diagonal-hinweis" textAnchor="middle" dominantBaseline="central">
-        nur nach rechts · {anzahl}✕ = {punkteBraun(blatt)} P.
-      </text>
     </svg>
   );
 }
