@@ -190,7 +190,10 @@ Wo die Anleitung offen lässt, gilt:
   (`moeglicheZiele`, `zieleImStand`).
 - `bereiche.tsx`, `CleverHochDrei.tsx` – Oberfläche. Pink zeigt bei der Wahl
   zwei große Knöpfe statt eines winzigen Feldes; Braun und Pink stehen in zwei
-  Zeilen, damit die Felder auf dem Handy antippbar bleiben.
+  Zeilen, damit die Felder auf dem Handy antippbar bleiben. Die Punkte von
+  Braun stehen als eigene Skala über den Feldern (Kreuze → Punkte), nicht über
+  den einzelnen Feldern wie auf dem Blatt – zweizeilig sähen sie sonst wie
+  Feldwerte aus. Übersprungene Felder sind durchgestrichen, Boni an ihnen blass.
 
 `npm run check:clever3` prüft die Beispiele der Anleitung (Gelb 24, Türkis 15,
 Blau 30), die Zugregeln je Bereich, die Aktionsleisten, die Herkunft der

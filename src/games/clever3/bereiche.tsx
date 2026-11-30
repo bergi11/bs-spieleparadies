@@ -82,6 +82,7 @@ function KreuzFeld({
   gekreuzt,
   ziel,
   klasse,
+  verloren,
   onZiel,
 }: {
   x: number;
@@ -91,10 +92,15 @@ function KreuzFeld({
   gekreuzt: boolean;
   ziel?: Ziel;
   klasse?: string;
+  /** Nicht mehr ankreuzbar (in Braun übersprungen): blass und durchgestrichen. */
+  verloren?: boolean;
   onZiel: (ziel: Ziel) => void;
 }) {
   return (
-    <g onClick={ziel ? () => onZiel(ziel) : undefined} className={ziel ? 'feld-klickbar' : undefined}>
+    <g
+      onClick={ziel ? () => onZiel(ziel) : undefined}
+      className={ziel ? 'feld-klickbar' : verloren ? 'feld-verloren' : undefined}
+    >
       <rect
         x={x + 1}
         y={y + 1}
@@ -117,6 +123,7 @@ function KreuzFeld({
           ×
         </text>
       )}
+      {verloren && <line x1={x + 4} y1={y + z - 4} x2={x + z - 4} y2={y + 4} className="feld-strich" />}
     </g>
   );
 }
@@ -326,57 +333,70 @@ export function BraunAnsicht({ blatt, ziele, onZiel }: Props) {
   // auf dem Handy zu klein zum Antippen.
   const Z = 20;
   const L = 6; // Lücke zwischen den Dreiergruppen
-  const oben = 9;
-  const zeile = oben + Z + 12; // Höhe einer Zeile samt Punkten und Boni
+  const skala = 22; // Punkteskala oben
+  const zeile = Z + 12; // Höhe einer Feldzeile samt Boni
   const breite = 6 * Z + L;
-  const hoehe = 2 * zeile + 10;
+  const hoehe = skala + 2 * zeile + 8;
   const x = (i: number) => (i % 6) * Z + (Math.floor(i / 3) % 2) * L;
-  const y = (i: number) => Math.floor(i / 6) * zeile;
+  const y = (i: number) => skala + Math.floor(i / 6) * zeile;
 
   const braunZiele = zieleIn(ziele, 'braun');
   const letztes = braunLetztes(blatt);
   const anzahl = blatt.braun.filter(Boolean).length;
+  const verloren = (i: number) => !blatt.braun[i] && i < letztes;
+  const S = breite / 12;
 
   return (
     <svg className="bereich bereich-braun" viewBox={`0 0 ${breite} ${hoehe}`}>
-      {/* Wie auf dem Blatt: über dem n-ten Feld steht, was n Kreuze bringen. */}
+      {/* Die Punkte hängen an der Zahl der Kreuze, nicht an einzelnen Feldern.
+          Über den Feldern gelesen sähe die Skala aus wie Feldwerte – wer
+          überspringt, bekäme scheinbar die Punkte des Feldes. Deshalb als
+          eigene Skala, die aktuelle Anzahl hervorgehoben. */}
+      <text x={0} y={4} className="spaltenwert klein" dominantBaseline="central">
+        Kreuze → Punkte
+      </text>
       {BRAUN_PUNKTE.slice(1).map((p, i) => (
-        <text
-          key={`p${i}`}
-          x={x(i) + Z / 2}
-          y={y(i) + oben / 2}
-          className={`spaltenwert${i + 1 === anzahl ? ' spaltenwert-voll' : ''}`}
-          textAnchor="middle"
-          dominantBaseline="central"
-        >
-          {p}
-        </text>
+        <g key={`s${i}`}>
+          <text x={i * S + S / 2} y={11} className="spaltenwert klein" textAnchor="middle" dominantBaseline="central">
+            {i + 1}
+          </text>
+          <text
+            x={i * S + S / 2}
+            y={17}
+            className={`spaltenwert${i + 1 === anzahl ? ' spaltenwert-voll' : ''}`}
+            textAnchor="middle"
+            dominantBaseline="central"
+          >
+            {p}
+          </text>
+        </g>
       ))}
 
       {BRAUN_ZAHLEN.map((zahl, i) => (
         <KreuzFeld
           key={i}
           x={x(i)}
-          y={y(i) + oben}
+          y={y(i)}
           z={Z}
           zahl={zahl}
           gekreuzt={blatt.braun[i]}
           ziel={braunZiele.find((z) => z.ziel === i)}
-          // Links vom letzten Kreuz ist ein freies Feld verloren.
-          klasse={!blatt.braun[i] && i < letztes ? 'feld-verloren' : undefined}
+          verloren={verloren(i)}
           onZiel={onZiel}
         />
       ))}
 
       {Object.entries(BRAUN_BONI).map(([i, bonus]) => {
         const feld = Number(i);
+        // Ist einer der beiden Nachbarn übersprungen, ist der Bonus nicht mehr zu holen.
+        const weg = verloren(feld) || verloren(feld + 1);
         return (
           <BonusZeichen
             key={`b${i}`}
             bonus={bonus}
             x={x(feld) + Z}
-            y={y(feld) + oben + Z + 5}
-            erreicht={blatt.braun[feld] && blatt.braun[feld + 1]}
+            y={y(feld) + Z + 5}
+            erreicht={(blatt.braun[feld] && blatt.braun[feld + 1]) || weg}
           />
         );
       })}
