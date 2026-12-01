@@ -643,12 +643,6 @@ export function Waudoku({ user, onExit }: GameProps) {
                   </span>
                 )}
                 {hier?.art === 'richtig' && <Funken />}
-                {hier?.art === 'richtig' && hier.freut && zelle === HUND && (
-                  <Bellen
-                    oben={r === 0}
-                    seite={c === 0 ? 'links' : c === n - 1 ? 'rechts' : null}
-                  />
-                )}
                 {hier?.art === 'falsch' && (
                   <span className="wau-geist" aria-hidden="true">
                     <HundKopf voll />
@@ -876,22 +870,6 @@ function Leckerli({ voll }: { voll: boolean }) {
       <circle className="wau-krume" cx="26" cy="14" r="1.2" />
       <circle className="wau-krume" cx="32" cy="10" r="1.2" />
     </svg>
-  );
-}
-
-/**
- * Die Sprechblase, wenn sich ein Hund freut. Sie sitzt über dem Feld; in der
- * obersten Zeile darunter und am Rand nach innen versetzt, sonst schnitte
- * das abgerundete Brett sie ab.
- */
-function Bellen({ oben, seite }: { oben: boolean; seite: 'links' | 'rechts' | null }) {
-  const klassen = ['wau-bellen'];
-  if (oben) klassen.push('wau-bellen-unten');
-  if (seite) klassen.push(`wau-bellen-${seite}`);
-  return (
-    <span className={klassen.join(' ')} aria-hidden="true">
-      Wau!
-    </span>
   );
 }
 
