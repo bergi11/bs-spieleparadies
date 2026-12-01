@@ -38,6 +38,12 @@ import {
   type Partie,
   type Raetsel,
 } from '../src/games/sudoku/logic.ts';
+import {
+  LEKTIONEN,
+  ersterSchluss,
+  lektionsRaetsel,
+  lektionsSeiten,
+} from '../src/games/sudoku/kniffe.ts';
 import raetselJson from '../src/games/sudoku/raetsel.json' with { type: 'json' };
 
 const DATEN = raetselJson as Daten;
@@ -298,6 +304,69 @@ pruefe('Jeder Tipp hat einen Text', ohneText, 0);
   pruefe('… mit der richtigen Lösung', brett(r, lern).join(''), r.loesung);
   pruefe('… und das Rätsel bleibt aufgegeben', status(r, lern), 'aufgegeben');
   pruefe('Danach gibt es keinen Schritt mehr', lernSchritt(r, lern), null);
+}
+
+// ------------------------------------------------------- Tutorial
+
+// Die Seiten kommen vom Solver; von Hand stehen nur Vorgaben und Texte. Hier
+// wird geprüft, dass beides noch zusammenpasst: Jede Vorgabe ist ein echtes
+// Rätsel, und jede Lektion zeigt den Kniff, von dem ihr Text spricht.
+const STUFE_AB = { leicht: [1], mittel: [2], schwer: [3, 4] } as const;
+pruefe(
+  'Tutorial: Lektionen haben verschiedene IDs',
+  new Set(LEKTIONEN.map((l) => l.id)).size,
+  LEKTIONEN.length,
+);
+for (const lektion of LEKTIONEN) {
+  if (lektion.art === 'text') {
+    pruefe(`Tutorial „${lektion.id}“: hat Punkte`, lektion.punkte.length > 0, true);
+    continue;
+  }
+  const vorgabe = [...lektion.vorgabe].map(Number);
+  pruefe(
+    `Tutorial „${lektion.id}“: Vorgabe hat 81 Ziffern`,
+    lektion.vorgabe.length === FELDER && /^[0-9]+$/.test(lektion.vorgabe),
+    true,
+  );
+  pruefe(`Tutorial „${lektion.id}“: genau eine Lösung`, zaehleLoesungen(vorgabe), 1);
+
+  const erster = ersterSchluss(lektion);
+  pruefe(`Tutorial „${lektion.id}“: zeigt den erwarteten Kniff`, erster.art, lektion.erwartet);
+  if (lektion.versteckt !== undefined) {
+    pruefe(
+      `Tutorial „${lektion.id}“: Gruppe ${lektion.versteckt ? 'versteckt' : 'nackt'}`,
+      erster.art === 'gruppe' && erster.versteckt,
+      lektion.versteckt,
+    );
+  }
+  if (lektion.ab) {
+    pruefe(
+      `Tutorial „${lektion.id}“: Kniff passt zu „${lektion.ab}“`,
+      (STUFE_AB[lektion.ab] as readonly number[]).includes(erster.stufe),
+      true,
+    );
+  }
+
+  const r = lektionsRaetsel(lektion);
+  const loesung = loesungVon(r);
+  const seiten = lektionsSeiten(lektion);
+  pruefe(
+    `Tutorial „${lektion.id}“: Ziffern richtig, nichts Richtiges gestrichen`,
+    seiten.every(
+      (seite) =>
+        seite.werte.every((w, feld) => !w || w === loesung[feld]) &&
+        seite.weg.every((m, feld) => !(m & bit(loesung[feld]))),
+    ),
+    true,
+  );
+  pruefe(
+    `Tutorial „${lektion.id}“: Einleitung, Frage, Schluss, Merke am Ende`,
+    seiten[0].art === 'einleitung' &&
+      seiten[1]?.art === 'frage' &&
+      seiten.some((seite) => seite.art === 'schluss') &&
+      !!seiten[seiten.length - 1].merke,
+    true,
+  );
 }
 
 if (fehler) {

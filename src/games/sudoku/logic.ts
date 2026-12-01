@@ -187,6 +187,10 @@ function lageVon(werte: number[], gestrichen?: number[]): Lage {
   return { werte: [...werte], kand };
 }
 
+/** Je Feld die Ziffern, die dort noch gehen – für Tutorial und Prüfskript. */
+export const kandidaten = (werte: number[], gestrichen?: number[]): number[] =>
+  lageVon(werte, gestrichen).kand;
+
 function setzen(lage: Lage, feld: number, ziffer: number) {
   lage.werte[feld] = ziffer;
   lage.kand[feld] = 0;
@@ -756,7 +760,7 @@ export function naechsterHinweis(raetsel: Raetsel, partie: Partie): Hinweis {
  * betroffenen Felder ohne Notizen ihre noch möglichen Ziffern als Notiz, und
  * aus vorhandenen Notizen fällt das Gestrichene heraus.
  */
-function hinweisAnwenden(raetsel: Raetsel, partie: Partie, hinweis: Hinweis): Partie {
+export function hinweisAnwenden(raetsel: Raetsel, partie: Partie, hinweis: Hinweis): Partie {
   switch (hinweis.art) {
     case 'versteckt':
     case 'nackt':

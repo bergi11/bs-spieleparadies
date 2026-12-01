@@ -237,6 +237,11 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     Schwer Stufe 3 oder 4. Die Notizen des Spielers zählen für Tipps nicht als
     Wissen – nur eine fehlende richtige Ziffer darin wird zuerst korrigiert.
     Rätsel in Auflagen wie bei Waudoku, Nummern ab 1.
+    Ein Tutorial wie bei Waudoku (`kniffe.ts`, `Tutorial.tsx`) zeigt jeden
+    Kniff an einer echten Stellung; Notizen stehen dort nur, wo der Kniff sie
+    braucht (bei Linien und Kreuz nur die Plätze der einen Ziffer).
+    `check:sudoku` prüft die Lektionen. Den Rahmen – Übersicht, Seiten,
+    Knöpfe – teilen sich beide über `src/components/Tutorial.tsx`.
 
   - Schachmatt – Matt-Rätsel, Spiel-ID `chess`. Matt in 1, 2 und 3 als
     Leicht, Mittel und Schwer. Die Stellungen kommen aus der Rätsel-Datenbank

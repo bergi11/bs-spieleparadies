@@ -3470,6 +3470,243 @@ h3 {
   color: var(--muted);
 }
 
+/* ---------- Gemeinsam: Tutorial „Kniffe lernen“ (Waudoku, Sudoku) ----------
+   Eine eigene Ansicht über dem Spiel, kein Blatt – damit das Brett groß
+   genug bleibt, um die Schlüsse darauf zu verfolgen. */
+
+.tutorial-knopf {
+  width: 100%;
+  margin: 0.25rem 0 0.5rem;
+}
+
+.tutorial {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  animation: rise 0.2s ease;
+}
+
+/* Hält den Titel in der Mitte – links steht der Zurück-Knopf. */
+.tutorial-platzhalter {
+  width: 2.75rem;
+  flex: 0 0 auto;
+}
+
+.tutorial .game-bar-title {
+  min-width: 0;
+  text-align: center;
+}
+
+.tutorial-inhalt {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.75rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: 100%;
+  max-width: 32rem;
+  margin: 0 auto;
+}
+
+.tutorial-inhalt > p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.tutorial-liste,
+.tutorial-punkte {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.tutorial-eintrag {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  text-align: left;
+}
+
+.tutorial-eintrag:active {
+  background: var(--surface-2);
+}
+
+.tutorial-nr {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+
+.tutorial-eintrag-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.tutorial-eintrag-text span {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.3;
+}
+
+.tutorial-stufe {
+  flex: 0 0 auto;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+
+.tutorial-stufe-leicht {
+  border-color: var(--correct);
+}
+
+.tutorial-stufe-mittel {
+  border-color: var(--present);
+}
+
+.tutorial-stufe-schwer {
+  border-color: var(--danger);
+}
+
+/* Das Brett nimmt sich nur so viel Höhe, dass der Text darunter noch ohne
+   Scrollen Platz hat. */
+.tutorial-brett {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  padding: 0.75rem 0.75rem 0;
+}
+
+.tutorial-brett .wau-gitter,
+.tutorial-brett .sdk-gitter {
+  width: min(100%, 24rem, 44dvh);
+  touch-action: auto;
+}
+
+/* Im Tutorial stehen Notizen nur dort, wo es auf sie ankommt – da dürfen sie
+   größer sein als im Spiel. */
+.tutorial-brett .sdk-notizen {
+  font-size: 3.8cqw;
+}
+
+.tutorial-text {
+  display: flex;
+  gap: 0.5rem;
+  animation: rise 0.25s ease;
+}
+
+.tutorial-marke {
+  flex: 0 0 auto;
+  font-size: 1.2rem;
+  line-height: 1.2;
+}
+
+.tutorial-frage {
+  font-weight: 600;
+}
+
+.tutorial-merke {
+  padding: 0.6rem 0.75rem;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--present);
+  font-size: 0.9rem;
+  animation: rise 0.25s ease;
+}
+
+.tutorial-punkte {
+  counter-reset: punkt;
+}
+
+.tutorial-punkte li {
+  counter-increment: punkt;
+  display: flex;
+  gap: 0.6rem;
+  line-height: 1.4;
+}
+
+.tutorial-punkte li::before {
+  content: counter(punkt);
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.tutorial-fuss {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+}
+
+.tutorial-leiste {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.tutorial-leiste .button {
+  flex: 1;
+  min-height: 3rem;
+  padding: 0 0.75rem;
+  white-space: nowrap;
+}
+
+.tutorial-fortschritt {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.tutorial-fortschritt span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tutorial,
+  .tutorial-text,
+  .tutorial-merke {
+    animation: none;
+  }
+}
+
 /* ---------- Waudoku ---------- */
 
 .wau-anzeige {
@@ -4356,226 +4593,6 @@ h3 {
   }
 }
 
-/* --- Tutorial: eine eigene Ansicht über dem Spiel. Kein Blatt, damit das
-   Brett groß genug bleibt, um die Schlüsse darauf zu verfolgen. --- */
-
-.wau-tutorial-knopf {
-  width: 100%;
-  margin: 0.25rem 0 0.5rem;
-}
-
-.wau-tutorial {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
-  animation: rise 0.2s ease;
-}
-
-/* Hält den Titel in der Mitte – links steht der Zurück-Knopf. */
-.wau-tutorial-platzhalter {
-  width: 2.75rem;
-  flex: 0 0 auto;
-}
-
-.wau-tutorial .game-bar-title {
-  min-width: 0;
-  text-align: center;
-}
-
-.wau-tutorial-inhalt {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0.75rem 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  width: 100%;
-  max-width: 32rem;
-  margin: 0 auto;
-}
-
-.wau-tutorial-inhalt > p {
-  margin: 0;
-  line-height: 1.45;
-}
-
-.wau-tutorial-liste,
-.wau-tutorial-punkte {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.wau-tutorial-eintrag {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  width: 100%;
-  min-height: 3.5rem;
-  padding: 0.6rem 0.75rem;
-  border-radius: 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--text);
-  text-align: left;
-}
-
-.wau-tutorial-eintrag:active {
-  background: var(--surface-2);
-}
-
-.wau-tutorial-nr {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  background: var(--wau-1);
-  color: var(--wau-dunkel);
-  font-weight: 700;
-}
-
-.wau-tutorial-eintrag-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-
-.wau-tutorial-eintrag-text span {
-  color: var(--muted);
-  font-size: 0.85rem;
-  line-height: 1.3;
-}
-
-.wau-tutorial-stufe {
-  flex: 0 0 auto;
-  padding: 0.15rem 0.45rem;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  font-size: 0.7rem;
-  white-space: nowrap;
-}
-
-.wau-tutorial-stufe-leicht {
-  border-color: var(--correct);
-}
-
-.wau-tutorial-stufe-mittel {
-  border-color: var(--present);
-}
-
-.wau-tutorial-stufe-schwer {
-  border-color: var(--danger);
-}
-
-/* Das Brett nimmt sich nur so viel Höhe, dass der Text darunter noch ohne
-   Scrollen Platz hat. */
-.wau-tutorial-brett {
-  flex: 0 0 auto;
-  display: flex;
-  justify-content: center;
-  padding: 0.75rem 0.75rem 0;
-}
-
-.wau-tutorial-brett .wau-gitter {
-  width: min(100%, 24rem, 44dvh);
-  touch-action: auto;
-}
-
-.wau-tutorial-text {
-  display: flex;
-  gap: 0.5rem;
-  animation: rise 0.25s ease;
-}
-
-.wau-tutorial-marke {
-  flex: 0 0 auto;
-  font-size: 1.2rem;
-  line-height: 1.2;
-}
-
-.wau-tutorial-frage {
-  font-weight: 600;
-}
-
-.wau-tutorial-merke {
-  padding: 0.6rem 0.75rem;
-  border-radius: 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--present);
-  font-size: 0.9rem;
-  animation: rise 0.25s ease;
-}
-
-.wau-tutorial-punkte {
-  counter-reset: punkt;
-}
-
-.wau-tutorial-punkte li {
-  counter-increment: punkt;
-  display: flex;
-  gap: 0.6rem;
-  line-height: 1.4;
-}
-
-.wau-tutorial-punkte li::before {
-  content: counter(punkt);
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: 50%;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
-.wau-tutorial-fuss {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  padding: 0.5rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--border);
-}
-
-.wau-tutorial-fuss .wau-leiste {
-  flex-wrap: nowrap;
-}
-
-.wau-tutorial-fuss .wau-leiste .button {
-  flex: 1;
-  min-height: 3rem;
-  padding: 0 0.75rem;
-  white-space: nowrap;
-}
-
-.wau-tutorial-fortschritt {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--surface-2);
-  overflow: hidden;
-}
-
-.wau-tutorial-fortschritt span {
-  display: block;
-  height: 100%;
-  background: var(--wau-1);
-  transition: width 0.2s ease;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .wau-hund-neu,
   .wau-marke-neu,
@@ -4598,10 +4615,7 @@ h3 {
   .wau-hund-wackelt,
   .wau-hund .wau-kopf,
   .wau-hund .wau-auge,
-  .wau-feld-quelle::before,
-  .wau-tutorial,
-  .wau-tutorial-text,
-  .wau-tutorial-merke {
+  .wau-feld-quelle::before {
     animation: none;
   }
 
@@ -4846,6 +4860,40 @@ h3 {
   border-radius: 50%;
   background: var(--sdk-gleich);
   box-shadow: 0 0 0 1px currentColor;
+}
+
+/* Im Tutorial: ein möglicher Platz der Ziffer, um die es geht – größer als
+   eine Notiz, kleiner als eine eingetragene Ziffer. */
+.sdk-platz {
+  display: grid;
+  place-items: center;
+  width: 62%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1.5px dashed currentColor;
+  font-size: 4.4cqw;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Im Tutorial: eine Möglichkeit, die der Schluss gerade streicht. Sie bleibt
+   sichtbar, damit man sieht, was wegfällt. */
+.sdk-notiz-weg {
+  position: relative;
+  opacity: 0.55;
+}
+
+.sdk-notiz-weg::after {
+  content: '';
+  position: absolute;
+  inset: 15%;
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 1px),
+    var(--danger) calc(50% - 1px),
+    var(--danger) calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
 }
 
 .sdk-ring {

@@ -43,6 +43,7 @@ import {
   type Status,
 } from './logic';
 import raetselJson from './raetsel.json';
+import { Tutorial } from './Tutorial';
 
 const DATEN = raetselJson as Daten;
 
@@ -171,6 +172,7 @@ export function Sudoku({ user, onExit }: GameProps) {
   );
 
   const [zeigeHilfe, setZeigeHilfe] = useState(false);
+  const [zeigeTutorial, setZeigeTutorial] = useState(false);
   const [zeigeStats, setZeigeStats] = useState(false);
   const [blattBereit, setBlattBereit] = useState(false);
   const [blattZu, setBlattZu] = useState(false);
@@ -854,9 +856,16 @@ export function Sudoku({ user, onExit }: GameProps) {
 
       {zeigeHilfe && (
         <Spielregeln titel="Sudoku" onClose={() => setZeigeHilfe(false)}>
-          <Regeln />
+          <Regeln
+            onTutorial={() => {
+              setZeigeHilfe(false);
+              setZeigeTutorial(true);
+            }}
+          />
         </Spielregeln>
       )}
+
+      {zeigeTutorial && <Tutorial onClose={() => setZeigeTutorial(false)} />}
 
       {zeigeStats && <StatsSheet stats={stats} onClose={() => setZeigeStats(false)} />}
     </div>
@@ -923,7 +932,7 @@ function Stat({ label, value }: { label: string; value: number | string }) {
   );
 }
 
-function Regeln() {
+function Regeln({ onTutorial }: { onTutorial: () => void }) {
   return (
     <>
       <p>Fülle das Gitter mit den Ziffern 1 bis 9.</p>
@@ -933,6 +942,10 @@ function Regeln() {
         <li>Und in jedem der neun dick umrandeten Blöcke zu 3×3 Feldern auch.</li>
         <li>Jedes Rätsel hat genau eine Lösung und geht ohne Raten auf.</li>
       </ul>
+
+      <button className="button tutorial-knopf" onClick={onTutorial}>
+        🎓 Kniffe lernen – mit Beispielen
+      </button>
 
       <h3>Bedienung</h3>
       <ul>

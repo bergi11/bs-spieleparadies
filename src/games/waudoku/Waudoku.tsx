@@ -1000,7 +1000,7 @@ function Regeln({ onTutorial }: { onTutorial: () => void }) {
         <li>Jedes Rätsel hat genau eine Lösung und geht ohne Raten auf.</li>
       </ul>
 
-      <button className="button wau-tutorial-knopf" onClick={onTutorial}>
+      <button className="button tutorial-knopf" onClick={onTutorial}>
         🎓 Kniffe lernen – mit Beispielen
       </button>
 

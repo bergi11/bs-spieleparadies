@@ -1,197 +1,42 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, type CSSProperties } from 'react';
+import { Tutorial as Rahmen } from '../../components/Tutorial';
 import { HUND, KREUZ, blockiert, spalteVon, zeileVon, type Raetsel } from './logic';
 import { HundKopf, Kreuz, bereichName, randKlassen } from './brett';
 import {
   LEKTIONEN,
+  lektionsInhalt,
   lektionsRaetsel,
-  lektionsSeiten,
   type BrettLektion,
   type Lektion,
   type Seite,
 } from './kniffe';
 
-const STUFEN_NAME = { leicht: 'ab Leicht', mittel: 'ab Mittel', schwer: 'Schwer' } as const;
+/** Das Brett einer Lektion rechnet der Solver aus – einmal je Lektion reicht. */
+const RAETSEL = new Map<string, Raetsel>();
+function raetselVon(lektion: BrettLektion): Raetsel {
+  let raetsel = RAETSEL.get(lektion.id);
+  if (!raetsel) {
+    raetsel = lektionsRaetsel(lektion);
+    RAETSEL.set(lektion.id, raetsel);
+  }
+  return raetsel;
+}
 
-/**
- * Das Tutorial liegt als eigene Ansicht über dem Spiel, nicht als Blatt: Das
- * Brett soll so groß sein, dass man die Schlüsse darauf nachvollziehen kann,
- * und die Knöpfe gehören unten unter den Daumen.
- *
- * Wo man steht, merkt sich nur die Ansicht. Das Tutorial ist zum Nachschlagen
- * da; einen Fortschritt im Spielstand bräuchte es dafür nicht.
- */
+const inhalt = (lektion: Lektion) => lektionsInhalt(lektion, bereichName);
+
+const brett = (seite: Seite, lektion: Lektion) =>
+  lektion.art === 'brett' ? <TutorialBrett raetsel={raetselVon(lektion)} seite={seite} /> : null;
+
 export function Tutorial({ onClose }: { onClose: () => void }) {
-  const [nr, setNr] = useState<number | null>(null);
-
-  if (nr === null) return <Uebersicht onWahl={setNr} onClose={onClose} />;
-
-  const lektion = LEKTIONEN[nr];
-  const weiter = nr + 1 < LEKTIONEN.length ? () => setNr(nr + 1) : null;
   return (
-    <LektionsAnsicht
-      // Neue Lektion, neue erste Seite.
-      key={lektion.id}
-      lektion={lektion}
-      nr={nr}
-      onZurueck={() => setNr(null)}
-      onWeiter={weiter}
-      onFertig={onClose}
+    <Rahmen
+      untertitel="Waudoku Schritt für Schritt"
+      lektionen={LEKTIONEN}
+      inhalt={inhalt}
+      brett={brett}
+      onClose={onClose}
     />
   );
-}
-
-function Uebersicht({ onWahl, onClose }: { onWahl: (nr: number) => void; onClose: () => void }) {
-  return (
-    <div className="wau-tutorial" role="dialog" aria-label="Kniffe lernen">
-      <header className="game-bar">
-        <button className="icon-button" onClick={onClose} aria-label="Zurück zum Spiel">
-          ←
-        </button>
-        <div className="game-bar-title">
-          <strong>Kniffe lernen</strong>
-          <span>Waudoku Schritt für Schritt</span>
-        </div>
-        <span className="wau-tutorial-platzhalter" aria-hidden="true" />
-      </header>
-
-      <div className="wau-tutorial-inhalt">
-        <p className="muted">
-          Jede Lektion zeigt einen Kniff an einem kleinen Brett. Tipp dich durch – und such den
-          Schluss ruhig erst selbst, bevor du weitertippst.
-        </p>
-        <ol className="wau-tutorial-liste">
-          {LEKTIONEN.map((lektion, i) => (
-            <li key={lektion.id}>
-              <button className="wau-tutorial-eintrag" onClick={() => onWahl(i)}>
-                <span className="wau-tutorial-nr">{i + 1}</span>
-                <span className="wau-tutorial-eintrag-text">
-                  <strong>{lektion.titel}</strong>
-                  <span>{lektion.kurz}</span>
-                </span>
-                {lektion.ab && (
-                  <span className={`wau-tutorial-stufe wau-tutorial-stufe-${lektion.ab}`}>
-                    {STUFEN_NAME[lektion.ab]}
-                  </span>
-                )}
-              </button>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </div>
-  );
-}
-
-function LektionsAnsicht({
-  lektion,
-  nr,
-  onZurueck,
-  onWeiter,
-  onFertig,
-}: {
-  lektion: Lektion;
-  nr: number;
-  onZurueck: () => void;
-  onWeiter: (() => void) | null;
-  onFertig: () => void;
-}) {
-  const [seite, setSeite] = useState(0);
-  const brett = useMemo(() => (lektion.art === 'brett' ? brettDaten(lektion) : null), [lektion]);
-  const anzahl = brett ? brett.seiten.length : 1;
-  const aktuell = brett?.seiten[seite];
-  const letzte = seite === anzahl - 1;
-
-  return (
-    <div className="wau-tutorial" role="dialog" aria-label={`Lektion: ${lektion.titel}`}>
-      <header className="game-bar">
-        <button className="icon-button" onClick={onZurueck} aria-label="Zur Übersicht">
-          ←
-        </button>
-        <div className="game-bar-title">
-          <strong>{lektion.titel}</strong>
-          <span>
-            Lektion {nr + 1} von {LEKTIONEN.length}
-          </span>
-        </div>
-        <span className="wau-tutorial-platzhalter" aria-hidden="true" />
-      </header>
-
-      {brett && aktuell ? (
-        <>
-          <div className="wau-tutorial-brett">
-            <TutorialBrett key={seite} raetsel={brett.raetsel} seite={aktuell} />
-          </div>
-          <div className="wau-tutorial-inhalt" aria-live="polite">
-            <p className={`wau-tutorial-text wau-tutorial-${aktuell.art}`} key={seite}>
-              <span className="wau-tutorial-marke">{MARKE[aktuell.art]}</span>
-              {aktuell.text}
-            </p>
-            {aktuell.merke && (
-              <p className="wau-tutorial-merke">
-                <strong>Merke:</strong> {aktuell.merke}
-              </p>
-            )}
-          </div>
-        </>
-      ) : (
-        lektion.art === 'text' && (
-          <div className="wau-tutorial-inhalt">
-            <ol className="wau-tutorial-punkte">
-              {lektion.punkte.map((punkt) => (
-                <li key={punkt}>{punkt}</li>
-              ))}
-            </ol>
-          </div>
-        )
-      )}
-
-      <div className="wau-tutorial-fuss">
-        {anzahl > 1 && (
-          <div
-            className="wau-tutorial-fortschritt"
-            role="progressbar"
-            aria-valuemin={1}
-            aria-valuemax={anzahl}
-            aria-valuenow={seite + 1}
-            aria-label={`Seite ${seite + 1} von ${anzahl}`}
-          >
-            <span style={{ width: `${((seite + 1) / anzahl) * 100}%` }} />
-          </div>
-        )}
-        <div className="wau-leiste">
-          <button
-            className="button button-ghost"
-            onClick={() => (seite > 0 ? setSeite(seite - 1) : onZurueck())}
-          >
-            ‹ {seite > 0 ? 'Zurück' : 'Übersicht'}
-          </button>
-          {!letzte ? (
-            <button className="button" onClick={() => setSeite(seite + 1)}>
-              {aktuell?.art === 'frage' ? 'Auflösung ›' : 'Weiter ›'}
-            </button>
-          ) : onWeiter ? (
-            <button className="button" onClick={onWeiter}>
-              Nächste Lektion ›
-            </button>
-          ) : (
-            <button className="button" onClick={onFertig}>
-              Zum Spiel
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-const MARKE: Record<Seite['art'], string> = {
-  einleitung: '🐾',
-  frage: '🤔',
-  schluss: '💡',
-};
-
-function brettDaten(lektion: BrettLektion) {
-  return { raetsel: lektionsRaetsel(lektion), seiten: lektionsSeiten(lektion, bereichName) };
 }
 
 /** Ein Brett nur zum Anschauen – dieselben Felder wie im Spiel, ohne Bedienung. */

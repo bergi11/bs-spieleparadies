@@ -12,6 +12,7 @@
  * Die Bretter sind eigene Rätsel, keine aus `raetsel.json`. Die Datei ist
  * erzeugt; hinge das Tutorial an ihr, könnte eine neue Auflage es umwerfen.
  */
+import type { TutorialInhalt, TutorialLektion, TutorialSeite } from '../../components/Tutorial';
 import {
   GEDACHT_NR,
   HUND,
@@ -25,20 +26,13 @@ import {
   naechsterHinweis,
   type Hinweis,
   type Raetsel,
-  type Schwierigkeit,
   type Zelle,
 } from './logic';
 
 type Name = (bereich: number) => string;
 
-export interface BrettLektion {
+export interface BrettLektion extends TutorialLektion {
   art: 'brett';
-  id: string;
-  titel: string;
-  /** Eine Zeile für die Übersicht. */
-  kurz: string;
-  /** Ab welcher Schwierigkeit man den Kniff braucht; `null` für die Übung. */
-  ab: Schwierigkeit | null;
   /** Bereiche zeilenweise, `A` ist Bereich 0. */
   brett: string[];
   /**
@@ -62,19 +56,15 @@ export interface BrettLektion {
   merke: string;
 }
 
-export interface TextLektion {
+export interface TextLektion extends TutorialLektion {
   art: 'text';
-  id: string;
-  titel: string;
-  kurz: string;
-  ab: null;
   punkte: string[];
 }
 
 export type Lektion = BrettLektion | TextLektion;
 
 /** Was eine Seite auf dem Brett zeigt. */
-export interface Seite {
+export interface Seite extends TutorialSeite {
   zellen: Zelle[];
   /** Felder, die leuchten – auf sie kommt es an. */
   quelle: number[];
@@ -82,9 +72,6 @@ export interface Seite {
   gedacht: { feld: number; nr: string | null }[];
   /** Felder, die auf dieser Seite neu ein ✕ oder einen Hund bekommen. */
   neu: number[];
-  art: 'einleitung' | 'frage' | 'schluss';
-  text: string;
-  merke?: string;
 }
 
 export const LEKTIONEN: Lektion[] = [
@@ -359,6 +346,12 @@ function gedachtVon(hinweis: Hinweis): Seite['gedacht'] {
 function quelleOhne(hinweis: Hinweis, gedacht: Seite['gedacht']): number[] {
   const belegt = new Set(gedacht.map((g) => g.feld));
   return hinweis.quelle.filter((feld) => !belegt.has(feld));
+}
+
+export function lektionsInhalt(lektion: Lektion, name: Name): TutorialInhalt<Seite> {
+  return lektion.art === 'text'
+    ? { art: 'punkte', punkte: lektion.punkte }
+    : { art: 'seiten', seiten: lektionsSeiten(lektion, name) };
 }
 
 /** Der erste Schluss, den eine Lektion zeigt – für das Prüfskript. */
