@@ -44,7 +44,6 @@ import {
 import raetselJson from './raetsel.json';
 import { HundKopf, Kreuz, bereichName, randKlassen } from './brett';
 import { Tutorial } from './Tutorial';
-import { wauWau } from './wau';
 
 const DATEN = raetselJson as Daten;
 
@@ -402,8 +401,6 @@ export function Waudoku({ user, onExit }: GameProps) {
     }
 
     if (gezeigt) zeigen(gezeigt.feld, gezeigt.art);
-    // Auch bei mehreren richtigen Hunden nur ein „Wau wau“ – ein Chor wäre zu viel.
-    if (gezeigt?.art === 'richtig') wauWau();
     if (stand.leben < partie.leben) leckerliVerlieren(stand.leben);
     uebernehmen(stand);
   };
