@@ -209,6 +209,10 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     an jeder Schwierigkeit.
     Der Erzeuger ist hier TypeScript und importiert den Solver direkt, statt
     ihn zu kopieren.
+    Ein richtig gesetzter Hund bellt „wau wau“ – einmal je Bestätigung, auch
+    bei mehreren Hunden. Der Ton wird mit der Web Audio API erzeugt
+    (`wau.ts`), es gibt keine Audiodatei; auf dem iPhone folgt er dem
+    Lautlos-Schalter.
     Ein Tutorial („Kniffe lernen“, Knopf im Regelblatt) erklärt die Kniffe
     Lektion für Lektion an kleinen Beispielbrettern (`kniffe.ts`,
     `Tutorial.tsx`). Von Hand stehen dort nur Bretter, Einleitungen und
