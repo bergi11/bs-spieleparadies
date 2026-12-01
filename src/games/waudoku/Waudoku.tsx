@@ -140,7 +140,12 @@ function merken(stats: WaudokuStats, raetsel: Raetsel, partie: Partie): WaudokuS
   };
 }
 
-type Effekt = { feld: number; art: 'richtig' | 'falsch'; nr: number };
+/** `freut`: Der Spieler hat den Hund selbst gesetzt – dann kläfft er vor Freude. */
+type Effekt = { feld: number; art: 'richtig' | 'falsch'; nr: number; freut?: boolean };
+
+/** So lange bleibt ein Effekt stehen. Ein Hund, der sich freut, kläfft erst nach dem Plopp. */
+const EFFEKT_MS = 900;
+const FREUDE_MS = 1400;
 
 export function Waudoku({ user, onExit }: GameProps) {
   const { state: save, save: persist, status: speicher } = useGameSave<WaudokuSave>(
@@ -225,14 +230,14 @@ export function Waudoku({ user, onExit }: GameProps) {
 
   useEffect(() => {
     if (!effekt) return;
-    const timer = setTimeout(() => setEffekt(null), 900);
+    const timer = setTimeout(() => setEffekt(null), effekt.freut ? FREUDE_MS : EFFEKT_MS);
     return () => clearTimeout(timer);
   }, [effekt]);
 
   const effektNr = useRef(0);
-  const zeigen = (feld: number, art: Effekt['art']) => {
+  const zeigen = (feld: number, art: Effekt['art'], freut = false) => {
     effektNr.current++;
-    setEffekt({ feld, art, nr: effektNr.current });
+    setEffekt({ feld, art, nr: effektNr.current, freut });
     if (art === 'falsch') navigator.vibrate?.(120);
   };
 
@@ -400,7 +405,8 @@ export function Waudoku({ user, onExit }: GameProps) {
       stand = zug.partie;
     }
 
-    if (gezeigt) zeigen(gezeigt.feld, gezeigt.art);
+    // Nur selbst gesetzte Hunde freuen sich – einer vom Tipp hat ein Leckerli gekostet.
+    if (gezeigt) zeigen(gezeigt.feld, gezeigt.art, true);
     if (stand.leben < partie.leben) leckerliVerlieren(stand.leben);
     uebernehmen(stand);
   };
@@ -565,7 +571,11 @@ export function Waudoku({ user, onExit }: GameProps) {
               );
             } else if (zelle === HUND) {
               const klasse =
-                vorgemerktHier ? ' wau-hund-wackelt' : hier?.art === 'richtig' ? ' wau-hund-neu' : '';
+                vorgemerktHier
+                  ? ' wau-hund-wackelt'
+                  : hier?.art === 'richtig'
+                    ? ` wau-hund-neu${hier.freut ? ' wau-hund-freut' : ''}`
+                    : '';
               inhalt = (
                 <span className={`wau-hund${klasse}`}>
                   <HundKopf voll />
@@ -633,6 +643,12 @@ export function Waudoku({ user, onExit }: GameProps) {
                   </span>
                 )}
                 {hier?.art === 'richtig' && <Funken />}
+                {hier?.art === 'richtig' && hier.freut && zelle === HUND && (
+                  <Bellen
+                    oben={r === 0}
+                    seite={c === 0 ? 'links' : c === n - 1 ? 'rechts' : null}
+                  />
+                )}
                 {hier?.art === 'falsch' && (
                   <span className="wau-geist" aria-hidden="true">
                     <HundKopf voll />
@@ -860,6 +876,22 @@ function Leckerli({ voll }: { voll: boolean }) {
       <circle className="wau-krume" cx="26" cy="14" r="1.2" />
       <circle className="wau-krume" cx="32" cy="10" r="1.2" />
     </svg>
+  );
+}
+
+/**
+ * Die Sprechblase, wenn sich ein Hund freut. Sie sitzt über dem Feld; in der
+ * obersten Zeile darunter und am Rand nach innen versetzt, sonst schnitte
+ * das abgerundete Brett sie ab.
+ */
+function Bellen({ oben, seite }: { oben: boolean; seite: 'links' | 'rechts' | null }) {
+  const klassen = ['wau-bellen'];
+  if (oben) klassen.push('wau-bellen-unten');
+  if (seite) klassen.push(`wau-bellen-${seite}`);
+  return (
+    <span className={klassen.join(' ')} aria-hidden="true">
+      Wau!
+    </span>
   );
 }
 

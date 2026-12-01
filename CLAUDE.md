@@ -209,6 +209,10 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     an jeder Schwierigkeit.
     Der Erzeuger ist hier TypeScript und importiert den Solver direkt, statt
     ihn zu kopieren.
+    Ein selbst gesetzter, richtiger Hund freut sich: Nach dem Plopp hüpft er
+    zweimal, kläfft mit offenem Maul (`wau-maul` im Hundekopf, sonst zu), und
+    darüber steht „Wau!“ (`Bellen`). Hunde vom Tipp kläffen nicht. Einen Ton
+    gibt es bewusst nicht – ein erzeugtes Bellen klang im Test nicht gut.
     Ein Tutorial („Kniffe lernen“, Knopf im Regelblatt) erklärt die Kniffe
     Lektion für Lektion an kleinen Beispielbrettern (`kniffe.ts`,
     `Tutorial.tsx`). Von Hand stehen dort nur Bretter, Einleitungen und
