@@ -39,6 +39,12 @@ import {
   type Partie,
   type Raetsel,
 } from '../src/games/waudoku/logic.ts';
+import {
+  LEKTIONEN,
+  ersterSchluss,
+  lektionsRaetsel,
+  lektionsSeiten,
+} from '../src/games/waudoku/kniffe.ts';
 import raetselJson from '../src/games/waudoku/raetsel.json' with { type: 'json' };
 
 const DATEN = raetselJson as Daten;
@@ -430,6 +436,67 @@ pruefe(
   partieLaden(probe, { ...alt, ende: 'verloren', loesungsweg: null }).loesungsweg,
   null,
 );
+
+// ------------------------------------------------------------------ Tutorial
+
+// Die Seiten kommen vom Solver; von Hand stehen nur Bretter und Texte. Hier
+// wird geprüft, dass beides noch zusammenpasst: Jedes Brett ist ein echtes
+// Rätsel, und jede Lektion zeigt den Kniff, von dem ihr Text spricht.
+console.log('\nTutorial');
+const STUFE_AB = { leicht: [1, 2], mittel: [3], schwer: [4] } as const;
+pruefe(
+  'Tutorial: Lektionen haben verschiedene IDs',
+  new Set(LEKTIONEN.map((l) => l.id)).size,
+  LEKTIONEN.length,
+);
+for (const lektion of LEKTIONEN) {
+  if (lektion.art === 'text') {
+    pruefe(`Tutorial „${lektion.id}“: hat Punkte`, lektion.punkte.length > 0, true);
+    continue;
+  }
+  const n = lektion.brett.length;
+  pruefe(
+    `Tutorial „${lektion.id}“: Brett ist ${n}×${n}`,
+    lektion.brett.every((zeile) => zeile.length === n),
+    true,
+  );
+  const raetsel = lektionsRaetsel(lektion);
+  pruefe(
+    `Tutorial „${lektion.id}“: ${n} zusammenhängende Bereiche`,
+    new Set(raetsel.bereiche).size === n &&
+      raetsel.bereiche.every((b) => b >= 0 && b < n) &&
+      bereicheZusammenhaengend(n, raetsel.bereiche),
+    true,
+  );
+  pruefe(`Tutorial „${lektion.id}“: genau eine Lösung`, zaehleLoesungen(n, raetsel.bereiche), 1);
+
+  const erster = ersterSchluss(lektion);
+  pruefe(`Tutorial „${lektion.id}“: zeigt den erwarteten Kniff`, erster.art, lektion.erwartet);
+  if (lektion.ab) {
+    pruefe(
+      `Tutorial „${lektion.id}“: Kniff passt zu „${lektion.ab}“`,
+      (STUFE_AB[lektion.ab] as readonly number[]).includes(erster.stufe),
+      true,
+    );
+  }
+
+  const seiten = lektionsSeiten(lektion, (b) => `B${b}`);
+  const loesung = new Set(loesungsFelder(raetsel));
+  pruefe(
+    `Tutorial „${lektion.id}“: ✕ nur neben, Hunde nur auf der Lösung`,
+    seiten.every((seite) =>
+      seite.zellen.every((z, feld) => (z === KREUZ ? !loesung.has(feld) : z !== HUND || loesung.has(feld))),
+    ),
+    true,
+  );
+  pruefe(
+    `Tutorial „${lektion.id}“: Einleitung, mindestens ein Schluss, Merke am Ende`,
+    seiten[0].art === 'einleitung' &&
+      seiten.some((seite) => seite.art === 'schluss') &&
+      !!seiten[seiten.length - 1].merke,
+    true,
+  );
+}
 
 // ------------------------------------------------------------------ Fazit
 

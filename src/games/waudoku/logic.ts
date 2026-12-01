@@ -752,7 +752,8 @@ export function tippKaufen(
   };
 }
 
-function hinweisAnwenden(zellen: Zelle[], hinweis: Hinweis): Zelle[] {
+/** Trägt einen Schluss ins Brett ein – für Tipp, Lernweg und Tutorial gleich. */
+export function hinweisAnwenden(zellen: Zelle[], hinweis: Hinweis): Zelle[] {
   const neu = [...zellen];
   switch (hinweis.art) {
     case 'einzeln':

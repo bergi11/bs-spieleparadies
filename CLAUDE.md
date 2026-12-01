@@ -209,6 +209,12 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     an jeder Schwierigkeit.
     Der Erzeuger ist hier TypeScript und importiert den Solver direkt, statt
     ihn zu kopieren.
+    Ein Tutorial („Kniffe lernen“, Knopf im Regelblatt) erklärt die Kniffe
+    Lektion für Lektion an kleinen Beispielbrettern (`kniffe.ts`,
+    `Tutorial.tsx`). Von Hand stehen dort nur Bretter, Einleitungen und
+    „Merke“; die Schlüsse und ihre Texte kommen vom Solver, und
+    `check:waudoku` prüft, dass jede Lektion noch ihren Kniff zeigt. Wer den
+    Solver ändert, sieht dort, ob ein Beispiel nicht mehr passt.
 
   - Sudoku – klassisch 9×9, Spiel-ID `sudoku`. Leicht, Mittel und Schwer mit
     derselben Stufenwahl wie Waudoku (`src/components/StufenWahl.tsx`); auch
