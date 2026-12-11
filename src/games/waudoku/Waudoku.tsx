@@ -127,6 +127,9 @@ function partieVon(raetsel: Raetsel, platz: Platz | undefined): Partie {
   return platz?.raetsel === raetsel.id ? partieLaden(raetsel, platz.partie) : neuePartie(raetsel);
 }
 
+/** Die 60 Mittel-Rätsel, die es gab, bevor der Spielstand gespielte Rätsel führte. */
+const ALTE_MITTEL = LISTEN.mittel.filter((r) => r.id < 281);
+
 /**
  * Welche Rätsel einer Stufe schon gespielt sind. Ältere Stände führen darüber
  * keine Liste. Damals ging „Nächstes Rätsel“ stur der Reihe nach, also gilt
@@ -140,10 +143,14 @@ function erledigtVon(save: WaudokuSave, stufe: Schwierigkeit): Set<number> {
 
   const liste = LISTEN[stufe];
   const platz = save.plaetze?.[stufe];
+  // Wer Mittel vor der Liste schon gespielt hat, hat die alten Rätsel nach
+  // eigener Auskunft durch – auch wer schon wieder von vorn angefangen hatte.
+  const ids = stufe === 'mittel' && platz ? ALTE_MITTEL.map((r) => r.id) : [];
   const i = liste.findIndex((r) => r.id === platz?.raetsel);
-  if (i < 0) return new Set();
-  const ids = liste.slice(0, i).map((r) => r.id);
-  if (statusVon(liste[i], partieVon(liste[i], platz)) !== 'laeuft') ids.push(liste[i].id);
+  if (i >= 0) {
+    ids.push(...liste.slice(0, i).map((r) => r.id));
+    if (statusVon(liste[i], partieVon(liste[i], platz)) !== 'laeuft') ids.push(liste[i].id);
+  }
   return new Set(ids);
 }
 

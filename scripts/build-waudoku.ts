@@ -82,6 +82,12 @@ const AUFLAGEN: { ersteId: number; seed: number; plan: Plan }[] = [
     seed: 20261211,
     plan: PLAN.filter((p) => p.schwierigkeit === 'mittel').map((p) => ({ ...p, anzahl: 60 })),
   },
+  // Noch einmal Mittel, damit es insgesamt 500 sind.
+  {
+    ersteId: 341,
+    seed: 20261212,
+    plan: PLAN.filter((p) => p.schwierigkeit === 'mittel').map((p) => ({ ...p, anzahl: 380 })),
+  },
 ];
 
 /** Obergrenze an Versuchen je Gittergröße, damit das Skript nie hängt. */
