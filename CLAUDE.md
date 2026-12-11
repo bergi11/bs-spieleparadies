@@ -206,7 +206,13 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     in Auflagen (`AUFLAGEN` im Erzeuger): Was schon in `raetsel.json` steht,
     übernimmt der Erzeuger unverändert. Für mehr Rätsel eine neue Auflage mit
     eigenem Nummernblock und Startwert anhängen – sie landen im Spiel hinten
-    an jeder Schwierigkeit.
+    an jeder Schwierigkeit (Auflage 3 bringt nur Mittel, Nummern 281–340).
+    Gespielte Rätsel stehen je Schwierigkeit unter `erledigt` im Spielstand;
+    „Nächstes Rätsel“ nimmt das nächste ungespielte. Sind alle gespielt,
+    zeigt das Spiel das an, statt von vorn zu beginnen. Alte Stände ohne
+    `erledigt` gelten bis zum aktuellen Rätsel als gespielt (`erledigtVon`).
+    Die Fußzeile unter dem Brett hat eine feste Höhe, damit Bestätigen-Knopf
+    und Tipp das Brett nicht schrumpfen lassen.
     Der Erzeuger ist hier TypeScript und importiert den Solver direkt, statt
     ihn zu kopieren.
     Ein selbst gesetzter, richtiger Hund freut sich: Nach dem Plopp hüpft er

@@ -76,6 +76,12 @@ const PLAN: Plan = [
 const AUFLAGEN: { ersteId: number; seed: number; plan: Plan }[] = [
   { ersteId: 101, seed: 20261128, plan: PLAN },
   { ersteId: 191, seed: 20261205, plan: PLAN },
+  // Nachschub nur für Mittel, in denselben Größen.
+  {
+    ersteId: 281,
+    seed: 20261211,
+    plan: PLAN.filter((p) => p.schwierigkeit === 'mittel').map((p) => ({ ...p, anzahl: 60 })),
+  },
 ];
 
 /** Obergrenze an Versuchen je Gittergröße, damit das Skript nie hängt. */
