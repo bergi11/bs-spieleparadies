@@ -3848,15 +3848,17 @@ h3 {
   align-items: center;
   justify-content: center;
   padding: 0.6rem 0.6rem 0.4rem;
+  /* Damit das Gitter auch die Höhe kennt – auf kleinen Displays wurde es
+     sonst breiter als hoch. */
+  container-type: size;
 }
 
 .wau-gitter {
   display: grid;
   grid-template-columns: repeat(var(--n), minmax(0, 1fr));
   grid-template-rows: repeat(var(--n), minmax(0, 1fr));
-  width: min(100%, 30rem);
+  width: min(100%, 30rem, 100cqh);
   aspect-ratio: 1;
-  max-height: 100%;
   border: 2px solid var(--wau-rand);
   border-radius: 14px;
   overflow: hidden;
@@ -4431,11 +4433,62 @@ h3 {
 }
 
 .wau-fuss {
+  /* Feste Höhe, gleich in jedem Zustand: Das Brett nimmt sich den Rest, und
+     ein Bestätigen-Knopf oder Tipp soll es nicht schrumpfen lassen. Reicht
+     für Tipp, Stufenwahl und Leiste während des Spiels. */
+  flex: none;
+  height: calc(10.95rem + env(safe-area-inset-bottom));
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.5rem;
   padding: 0.2rem 0.75rem calc(0.6rem + env(safe-area-inset-bottom));
+}
+
+/* Meldung und Stufenwahl, oder ein Tipp anstelle von beiden. Die Höhe ist
+   die von Bestätigen-Knopf und Stufenwahl übereinander. */
+.wau-oben {
+  flex: none;
+  height: calc(6.9rem + 2px);
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+/* Die Leiste des Lernwegs ist höher – der Tipp darüber gibt das ab. */
+.wau-oben-lern {
+  height: calc(6.4rem + 2px);
+}
+
+.wau-oben > .tipp-box {
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.wau-meldung {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wau-durch {
+  margin: 0;
+  text-align: center;
+  font-weight: 700;
+}
+
+.wau-durch span {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--muted);
 }
 
 .wau-fuss .hint {

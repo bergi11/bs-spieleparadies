@@ -94,6 +94,12 @@ export interface WaudokuSave {
   stufe: Schwierigkeit;
   /** Jede Schwierigkeit merkt sich ihr eigenes Rätsel, damit Wechseln nichts kostet. */
   plaetze: Partial<Record<Schwierigkeit, Platz>>;
+  /**
+   * Die `id`s der Rätsel, die je Schwierigkeit zu Ende gespielt sind –
+   * gewonnen, verloren oder aufgegeben. Keins davon kommt noch einmal dran.
+   * Fehlt bei älteren Ständen, siehe `erledigtVon`.
+   */
+  erledigt?: Partial<Record<Schwierigkeit, number[]>>;
   stats: WaudokuStats;
 }
 
@@ -117,14 +123,54 @@ const statsVon = (roh: Partial<WaudokuStats> | undefined): WaudokuStats => ({
   ...roh,
 });
 
-/** Das Rätsel eines Platzes; fehlt es nach neu erzeugten Daten, das erste der Stufe. */
-function raetselVon(stufe: Schwierigkeit, platz: Platz | undefined): Raetsel {
-  const liste = LISTEN[stufe];
-  return liste.find((r) => r.id === platz?.raetsel) ?? liste[0];
-}
-
 function partieVon(raetsel: Raetsel, platz: Platz | undefined): Partie {
   return platz?.raetsel === raetsel.id ? partieLaden(raetsel, platz.partie) : neuePartie(raetsel);
+}
+
+/**
+ * Welche Rätsel einer Stufe schon gespielt sind. Ältere Stände führen darüber
+ * keine Liste. Damals ging „Nächstes Rätsel“ stur der Reihe nach, also gilt
+ * dort alles vor dem aktuellen Rätsel als gespielt – und das aktuelle, wenn
+ * es schon zu Ende ist. Neue Rätsel kommen hinten an die Liste und sind damit
+ * für jeden noch offen.
+ */
+function erledigtVon(save: WaudokuSave, stufe: Schwierigkeit): Set<number> {
+  const gefuehrt = save.erledigt?.[stufe];
+  if (Array.isArray(gefuehrt)) return new Set(gefuehrt.filter((id) => typeof id === 'number'));
+
+  const liste = LISTEN[stufe];
+  const platz = save.plaetze?.[stufe];
+  const i = liste.findIndex((r) => r.id === platz?.raetsel);
+  if (i < 0) return new Set();
+  const ids = liste.slice(0, i).map((r) => r.id);
+  if (statusVon(liste[i], partieVon(liste[i], platz)) !== 'laeuft') ids.push(liste[i].id);
+  return new Set(ids);
+}
+
+/**
+ * Das nächste ungespielte Rätsel nach `ab`, sonst das erste ungespielte davor;
+ * `null`, wenn die Stufe durchgespielt ist.
+ */
+function naechstesOffenes(
+  stufe: Schwierigkeit,
+  erledigt: Set<number>,
+  ab: Raetsel | null,
+): Raetsel | null {
+  const liste = LISTEN[stufe];
+  const start = ab ? liste.indexOf(ab) + 1 : 0;
+  const reihe = [...liste.slice(start), ...liste.slice(0, start)];
+  return reihe.find((r) => r !== ab && !erledigt.has(r.id)) ?? null;
+}
+
+/**
+ * Das Rätsel eines Platzes. Gibt es dessen Nummer nicht mehr (oder ist die
+ * Stufe neu), das erste ungespielte.
+ */
+function raetselVon(stufe: Schwierigkeit, platz: Platz | undefined, erledigt: Set<number>): Raetsel {
+  const liste = LISTEN[stufe];
+  return (
+    liste.find((r) => r.id === platz?.raetsel) ?? naechstesOffenes(stufe, erledigt, null) ?? liste[0]
+  );
 }
 
 function merken(stats: WaudokuStats, raetsel: Raetsel, partie: Partie): WaudokuStats {
@@ -169,7 +215,8 @@ export function Waudoku({ user, onExit }: GameProps) {
 
   const stufe = gueltigeStufe(save.stufe);
   const platz = save.plaetze?.[stufe];
-  const raetsel = raetselVon(stufe, platz);
+  const erledigt = useMemo(() => erledigtVon(save, stufe), [save, stufe]);
+  const raetsel = raetselVon(stufe, platz, erledigt);
   const partie = useMemo(() => partieVon(raetsel, platz), [raetsel, platz]);
   const { n, bereiche } = raetsel;
   const stats = statsVon(save.stats);
@@ -177,6 +224,10 @@ export function Waudoku({ user, onExit }: GameProps) {
   const zustand = statusVon(raetsel, partie);
   const laeuft = zustand === 'laeuft' && speicher !== 'laden';
   const nummer = LISTEN[stufe].indexOf(raetsel) + 1;
+  const folge = naechstesOffenes(stufe, erledigt, raetsel);
+  /** Zu Ende, und es kommt keins mehr – statt von vorn zu beginnen, sagt das Spiel das. */
+  const durchgespielt = zustand !== 'laeuft' && folge === null;
+  const stufenName = STUFEN.find((s) => s.id === stufe)?.name;
   const wert = moeglichePunkte(raetsel, partie);
 
   const besetzteBereiche = useMemo(() => {
@@ -259,6 +310,9 @@ export function Waudoku({ user, onExit }: GameProps) {
           ...vorher,
           stufe: s,
           plaetze: { ...vorher.plaetze, [s]: { raetsel: raetsel.id, partie: neu } },
+          erledigt: geradeZuEnde
+            ? { ...vorher.erledigt, [s]: [...erledigtVon(vorher, s), raetsel.id] }
+            : vorher.erledigt,
           stats: geradeZuEnde ? merken(statsVorher, raetsel, neu) : statsVorher,
         };
       });
@@ -463,16 +517,20 @@ export function Waudoku({ user, onExit }: GameProps) {
     tippVergessen();
     aufgebenVergessen();
     persist((vorher) => {
-      const plaetze = { ...vorher.plaetze };
-      if (raetselId !== null) plaetze[ziel] = { raetsel: raetselId, partie: null };
-      return { ...vorher, stufe: ziel, plaetze };
+      if (raetselId === null) return { ...vorher, stufe: ziel };
+      // Die abgeleitete Liste alter Stände hängt am Platz – bevor der
+      // weiterrückt, wird sie festgeschrieben.
+      return {
+        ...vorher,
+        stufe: ziel,
+        plaetze: { ...vorher.plaetze, [ziel]: { raetsel: raetselId, partie: null } },
+        erledigt: { ...vorher.erledigt, [ziel]: [...erledigtVon(vorher, ziel)] },
+      };
     });
   };
 
   const naechstes = () => {
-    const liste = LISTEN[stufe];
-    const folge = liste[(liste.indexOf(raetsel) + 1) % liste.length];
-    wechseln(stufe, folge.id);
+    if (folge) wechseln(stufe, folge.id);
   };
 
   const gesetzt = partie.zellen.filter((z) => z === HUND).length;
@@ -486,7 +544,7 @@ export function Waudoku({ user, onExit }: GameProps) {
         <div className="game-bar-title">
           <strong>Waudoku</strong>
           <span>
-            {STUFEN.find((s) => s.id === stufe)?.name} · Rätsel {nummer} · {n}×{n}
+            {stufenName} · Rätsel {nummer} · {n}×{n}
           </span>
         </div>
         <div className="kopf-knoepfe">
@@ -657,34 +715,44 @@ export function Waudoku({ user, onExit }: GameProps) {
       <div className="wau-fuss">
         {zustand === 'laeuft' ? (
           <>
-            {vorgemerkt.length > 0 ? (
-              <div className="wau-bestaetigen" role="group" aria-label="Hunde bestätigen">
-                <button className="button button-ghost" onClick={() => setVorgemerkt([])}>
-                  Abbrechen
-                </button>
-                <button className="button wau-bestaetigen-ja" onClick={hundeBestaetigen}>
-                  {bestaetigenText(vorgemerkt, partie.zellen, n)}
-                </button>
-              </div>
-            ) : hinweis ? (
-              <TippBox
-                key={hinweis.nr}
-                text={hinweisText(hinweis.hinweis, n, bereichName)}
-                onZu={() => setHinweis(null)}
-              />
-            ) : (
-              <p className="hint">
-                {partie.leben === 0
-                  ? 'Kein Leckerli mehr – der nächste Fehler beendet das Rätsel.'
-                  : 'Tippen oder wischen setzt ✕ · Doppeltipp merkt einen Hund vor'}
-              </p>
-            )}
-            <StufenWahl
-              stufen={STUFEN}
-              aktiv={stufe}
-              farbe="var(--wau-1)"
-              onWahl={(ziel) => wechseln(ziel, null)}
-            />
+            {/* Fester Rahmen: Bestätigen-Knopf und Tipp dürfen das Brett nicht
+                kleiner drücken. Ein Tipp verdrängt solange die Stufenwahl. */}
+            <div className="wau-oben">
+              {hinweis && vorgemerkt.length === 0 ? (
+                <TippBox
+                  key={hinweis.nr}
+                  text={hinweisText(hinweis.hinweis, n, bereichName)}
+                  onZu={() => setHinweis(null)}
+                />
+              ) : (
+                <>
+                  <div className="wau-meldung">
+                    {vorgemerkt.length > 0 ? (
+                      <div className="wau-bestaetigen" role="group" aria-label="Hunde bestätigen">
+                        <button className="button button-ghost" onClick={() => setVorgemerkt([])}>
+                          Abbrechen
+                        </button>
+                        <button className="button wau-bestaetigen-ja" onClick={hundeBestaetigen}>
+                          {bestaetigenText(vorgemerkt, partie.zellen, n)}
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="hint">
+                        {partie.leben === 0
+                          ? 'Kein Leckerli mehr – der nächste Fehler beendet das Rätsel.'
+                          : 'Tippen oder wischen setzt ✕ · Doppeltipp merkt einen Hund vor'}
+                      </p>
+                    )}
+                  </div>
+                  <StufenWahl
+                    stufen={STUFEN}
+                    aktiv={stufe}
+                    farbe="var(--wau-1)"
+                    onWahl={(ziel) => wechseln(ziel, null)}
+                  />
+                </>
+              )}
+            </div>
             <div className="wau-leiste">
               <button
                 className={`button button-ghost${tippFrage ? ' button-an' : ''}`}
@@ -713,22 +781,28 @@ export function Waudoku({ user, onExit }: GameProps) {
                 Alles aufdecken
               </button>
             </div>
-            <button className="button button-ghost" onClick={naechstes}>
-              Nächstes Rätsel
-            </button>
+            {durchgespielt ? (
+              <AllesGespielt anzahl={LISTEN[stufe].length} stufe={stufenName} />
+            ) : (
+              <button className="button button-ghost" onClick={naechstes}>
+                Nächstes Rätsel
+              </button>
+            )}
           </>
         ) : zustand !== 'gewonnen' &&
           partie.loesungsweg === 'schritte' &&
           !lernwegFertig(raetsel, partie) ? (
           <>
-            <TippBox
-              key={hinweis?.nr ?? 'start'}
-              text={
-                hinweis
-                  ? hinweisText(hinweis.hinweis, n, bereichName)
-                  : 'Tippe auf „Weiter“ für den nächsten Schluss.'
-              }
-            />
+            <div className="wau-oben wau-oben-lern">
+              <TippBox
+                key={hinweis?.nr ?? 'start'}
+                text={
+                  hinweis
+                    ? hinweisText(hinweis.hinweis, n, bereichName)
+                    : 'Tippe auf „Weiter“ für den nächsten Schluss.'
+                }
+              />
+            </div>
             <div className="wau-leiste wau-lernleiste">
               <button className="button button-ghost" onClick={() => wegWaehlen('alles')}>
                 Rest aufdecken
@@ -743,11 +817,23 @@ export function Waudoku({ user, onExit }: GameProps) {
             {zustand !== 'gewonnen' && partie.loesungsweg === 'schritte' && (
               <p className="hint">Alle Hunde sitzen – so führt der Weg zur Lösung.</p>
             )}
-            <div className="wau-leiste">
-              <button className="button" onClick={naechstes}>
-                Nächstes Rätsel
-              </button>
-            </div>
+            {durchgespielt ? (
+              <>
+                <AllesGespielt anzahl={LISTEN[stufe].length} stufe={stufenName} />
+                <StufenWahl
+                  stufen={STUFEN}
+                  aktiv={stufe}
+                  farbe="var(--wau-1)"
+                  onWahl={(ziel) => wechseln(ziel, null)}
+                />
+              </>
+            ) : (
+              <div className="wau-leiste">
+                <button className="button" onClick={naechstes}>
+                  Nächstes Rätsel
+                </button>
+              </div>
+            )}
           </>
         )}
       </div>
@@ -786,12 +872,16 @@ export function Waudoku({ user, onExit }: GameProps) {
                   </button>
                 </>
               )}
-              <button
-                className={`button${zustand === 'gewonnen' ? '' : ' button-ghost'}`}
-                onClick={naechstes}
-              >
-                Nächstes Rätsel
-              </button>
+              {durchgespielt ? (
+                <AllesGespielt anzahl={LISTEN[stufe].length} stufe={stufenName} />
+              ) : (
+                <button
+                  className={`button${zustand === 'gewonnen' ? '' : ' button-ghost'}`}
+                  onClick={naechstes}
+                >
+                  Nächstes Rätsel
+                </button>
+              )}
               <button className="button button-ghost" onClick={() => setBlattZu(true)}>
                 Brett ansehen
               </button>
@@ -818,6 +908,16 @@ export function Waudoku({ user, onExit }: GameProps) {
 
       {zeigeStats && <StatsSheet stats={stats} onClose={() => setZeigeStats(false)} />}
     </div>
+  );
+}
+
+/** Steht dort, wo sonst „Nächstes Rätsel“ wäre – von vorn anfangen gibt es nicht. */
+function AllesGespielt({ anzahl, stufe }: { anzahl: number; stufe: string | undefined }) {
+  return (
+    <p className="wau-durch">
+      🏆 Alle {anzahl} Rätsel in {stufe} gespielt.
+      <span>Kommen neue dazu, geht es hier weiter.</span>
+    </p>
   );
 }
 
