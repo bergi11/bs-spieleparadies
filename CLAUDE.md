@@ -206,8 +206,9 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     in Auflagen (`AUFLAGEN` im Erzeuger): Was schon in `raetsel.json` steht,
     übernimmt der Erzeuger unverändert. Für mehr Rätsel eine neue Auflage mit
     eigenem Nummernblock und Startwert anhängen – sie landen im Spiel hinten
-    an jeder Schwierigkeit (Auflagen 3 und 4 bringen nur Mittel, Nummern 281–720;
-    Mittel hat damit 500 Rätsel, Leicht und Schwer je 60).
+    an jeder Schwierigkeit (Auflagen 3 und 4 bringen nur Mittel, Nummern 281–720,
+    Auflage 5 nur Schwer, Nummern 721–860; Mittel hat damit 500 Rätsel,
+    Schwer 200, Leicht 60).
     Gespielte Rätsel stehen je Schwierigkeit unter `erledigt` im Spielstand;
     „Nächstes Rätsel“ nimmt das nächste ungespielte. Sind alle gespielt,
     zeigt das Spiel das an, statt von vorn zu beginnen. Alte Stände ohne

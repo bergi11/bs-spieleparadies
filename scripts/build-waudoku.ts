@@ -41,6 +41,8 @@ type Plan = {
   groessen: number[];
   anzahl: number;
   minBereich: number;
+  /** Ersetzt `MAX_VERSUCHE`, wo passende Gitter selten sind (Schwer in 10×10). */
+  maxVersuche?: number;
 }[];
 
 /**
@@ -87,6 +89,12 @@ const AUFLAGEN: { ersteId: number; seed: number; plan: Plan }[] = [
     ersteId: 341,
     seed: 20261212,
     plan: PLAN.filter((p) => p.schwierigkeit === 'mittel').map((p) => ({ ...p, anzahl: 380 })),
+  },
+  // Nachschub für Schwer, damit es insgesamt 200 sind.
+  {
+    ersteId: 721,
+    seed: 20261216,
+    plan: PLAN.filter((p) => p.schwierigkeit === 'schwer').map((p) => ({ ...p, anzahl: 140, maxVersuche: 30_000 })),
   },
 ];
 
@@ -306,7 +314,7 @@ const signatur = (n: number, bereiche: number[]) => `${n}|${bereiche.join('')}`;
 function auflageBauen(plan: Plan, gesehen: Set<string>): Omit<Raetsel, 'id'>[] {
   const fertige: Omit<Raetsel, 'id'>[] = [];
 
-  for (const { schwierigkeit, stufe, groessen, anzahl, minBereich } of plan) {
+  for (const { schwierigkeit, stufe, groessen, anzahl, minBereich, maxVersuche } of plan) {
     // Die Anzahl verteilt sich gleichmäßig auf die Größen; der Rest geht an die
     // kleinsten, damit der Einstieg in jede Schwierigkeit sanft bleibt.
     const jeGroesse = groessen.map((_, i) =>
@@ -317,7 +325,7 @@ function auflageBauen(plan: Plan, gesehen: Set<string>): Omit<Raetsel, 'id'>[] {
       const block: (Omit<Raetsel, 'id'> & { kniffe: number })[] = [];
       let versuche = 0;
 
-      while (block.length < jeGroesse[g] && versuche < MAX_VERSUCHE) {
+      while (block.length < jeGroesse[g] && versuche < (maxVersuche ?? MAX_VERSUCHE)) {
         versuche++;
 
         const loesung = hundeVerteilen(n);
