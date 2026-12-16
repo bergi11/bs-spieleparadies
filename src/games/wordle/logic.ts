@@ -58,6 +58,7 @@ export function shareText(puzzle: number, guesses: string[], solution: string, w
 interface SaveLike {
   puzzle?: number;
   guesses?: string[];
+  aufgegeben?: boolean;
   stats?: { played?: number; lastPuzzle?: number | null };
 }
 
@@ -75,7 +76,12 @@ export function mergeSaves(local: unknown, remote: unknown): unknown {
   if (!b) return local;
 
   const statsRank = (s: SaveLike) => [s.stats?.played ?? 0, s.stats?.lastPuzzle ?? 0];
-  const gameRank = (s: SaveLike) => [s.puzzle ?? 0, s.guesses?.length ?? 0];
+  // Aufgeben fügt keinen Versuch hinzu, ist aber trotzdem weiter als derselbe
+  // Stand ohne Aufgeben.
+  const gameRank = (s: SaveLike) => [
+    s.puzzle ?? 0,
+    (s.guesses?.length ?? 0) * 2 + (s.aufgegeben ? 1 : 0),
+  ];
   const ahead = (x: number[], y: number[]) => x[0] > y[0] || (x[0] === y[0] && x[1] > y[1]);
 
   const statsFrom = ahead(statsRank(b), statsRank(a)) ? b : a;
@@ -84,10 +90,12 @@ export function mergeSaves(local: unknown, remote: unknown): unknown {
 
   const guesses = gameFrom.guesses ?? [];
   const puzzle = gameFrom.puzzle ?? 0;
-  const finished = guesses.includes(solutionFor(puzzle)) || guesses.length >= MAX_GUESSES;
+  const aufgegeben = gameFrom.aufgegeben === true;
+  const finished =
+    aufgegeben || guesses.includes(solutionFor(puzzle)) || guesses.length >= MAX_GUESSES;
   // Ein beendetes Rätsel steckt schon in der Statistik seines Geräts. Fehlt es
   // in der anderen, passen beide nicht zusammen – dann bleibt der Stand mit
   // der längeren Statistik ganz.
   if (finished && (statsFrom.stats?.lastPuzzle ?? 0) < puzzle) return statsFrom;
-  return { ...statsFrom, puzzle, guesses };
+  return { ...statsFrom, puzzle, guesses, aufgegeben };
 }

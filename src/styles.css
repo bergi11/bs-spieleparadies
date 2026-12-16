@@ -912,6 +912,16 @@ h3 {
   color: var(--text);
 }
 
+/* Die Lösung nach dem Aufgeben. Langsamer als ein normaler Versuch, und bis
+   ein Feld dran ist, steht es hochkant – so klappt ein Buchstabe nach dem
+   anderen auf. */
+.tile-aufgedeckt {
+  border-color: transparent;
+  background: var(--danger);
+  color: #12121a;
+  animation: flip 0.6s ease backwards;
+}
+
 @keyframes pop {
   50% {
     transform: scale(1.08);
@@ -945,6 +955,7 @@ h3 {
   .tile-correct,
   .tile-present,
   .tile-absent,
+  .tile-aufgedeckt,
   .shake {
     animation: none;
   }

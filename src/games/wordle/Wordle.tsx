@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { GameProps } from '../registry';
 import { useGameSave } from '../../lib/useGameSave';
 import { RegelnKnopf, Spielregeln } from '../../components/Spielregeln';
+import { useRueckfrage } from '../../lib/useRueckfrage';
 import { evaluate, letterStates, shareText, type Mark } from './logic';
 import { MAX_GUESSES, WORD_LENGTH, isValidGuess, puzzleNumber, solutionFor } from './words';
 
@@ -17,6 +18,8 @@ export interface WordleStats {
 export interface WordleSave {
   puzzle: number;
   guesses: string[];
+  /** Fehlt in Ständen von vor dem Aufgeben-Knopf; dann heißt es nein. */
+  aufgegeben?: boolean;
   stats: WordleStats;
 }
 
@@ -30,6 +33,9 @@ const EMPTY_STATS: WordleStats = {
 };
 
 const KEYBOARD_ROWS = ['QWERTZUIOP', 'ASDFGHJKL', 'YXCVBNM'];
+
+/** Abstand, in dem beim Aufgeben ein Buchstabe nach dem anderen umklappt. */
+const AUFDECKEN_MS = 450;
 
 const PRAISE = ['Wahnsinn!', 'Stark!', 'Sauber!', 'Gut gemacht!', 'Geschafft!', 'Puh, knapp!'];
 
@@ -52,7 +58,8 @@ export function Wordle({ user, onExit }: GameProps) {
   // Ist der gespeicherte Stand von gestern, bleibt nur die Statistik stehen.
   const guesses = save.puzzle === today ? save.guesses : [];
   const won = guesses.includes(solution);
-  const finished = won || guesses.length >= MAX_GUESSES;
+  const aufgegeben = save.puzzle === today && save.aufgegeben === true;
+  const finished = won || aufgegeben || guesses.length >= MAX_GUESSES;
 
   const notify = useCallback((text: string, shake = true) => {
     setMessage(text);
@@ -109,6 +116,23 @@ export function Wordle({ user, onExit }: GameProps) {
     }
   }, [draft, finished, guesses, notify, persist, solution, status, today]);
 
+  const aufgeben = useCallback(() => {
+    if (finished || status === 'laden') return;
+    persist((previous) => {
+      const stats = previous.stats ?? EMPTY_STATS;
+      // Aufgeben zählt wie ein verlorenes Rätsel: gespielt, Serie vorbei.
+      return {
+        puzzle: today,
+        guesses,
+        aufgegeben: true,
+        stats: { ...stats, played: stats.played + 1, streak: 0, lastPuzzle: today },
+      };
+    });
+    setDraft('');
+    setShowStats(false);
+    setTimeout(() => setShowStats(true), WORD_LENGTH * AUFDECKEN_MS + 1200);
+  }, [finished, guesses, persist, status, today]);
+
   const press = useCallback(
     (key: string) => {
       if (finished) return;
@@ -140,17 +164,19 @@ export function Wordle({ user, onExit }: GameProps) {
   const keyStates = useMemo(() => letterStates(guesses, solution), [guesses, solution]);
 
   const rows = useMemo(() => {
-    const played: { word: string; marks: Mark[] | null }[] = guesses.map((guess) => ({
-      word: guess,
-      marks: evaluate(guess, solution),
-    }));
-    const active = finished ? [] : [{ word: draft.padEnd(WORD_LENGTH), marks: null }];
-    const empty = Array.from({ length: Math.max(0, MAX_GUESSES - played.length - active.length) }, () => ({
+    type Row = { word: string; marks: Mark[] | null; aufgedeckt?: boolean };
+    const played: Row[] = guesses.map((guess) => ({ word: guess, marks: evaluate(guess, solution) }));
+    const active: Row[] = aufgegeben
+      ? [{ word: solution, marks: null, aufgedeckt: true }]
+      : finished
+        ? []
+        : [{ word: draft.padEnd(WORD_LENGTH), marks: null }];
+    const empty: Row[] = Array.from({ length: Math.max(0, MAX_GUESSES - played.length - active.length) }, () => ({
       word: ' '.repeat(WORD_LENGTH),
       marks: null,
     }));
     return [...played, ...active, ...empty];
-  }, [draft, finished, guesses, solution]);
+  }, [aufgegeben, draft, finished, guesses, solution]);
 
   const share = async () => {
     const text = shareText(today, guesses, solution, won);
@@ -193,13 +219,19 @@ export function Wordle({ user, onExit }: GameProps) {
               {Array.from({ length: WORD_LENGTH }, (_, i) => {
                 const letter = row.word[i] === ' ' ? '' : row.word[i];
                 const classes = ['tile'];
-                if (row.marks) classes.push(`tile-${row.marks[i]}`);
-                else if (letter) classes.push('tile-filled');
+                let delay: string | undefined;
+                if (row.aufgedeckt) {
+                  classes.push('tile-aufgedeckt');
+                  delay = `${i * AUFDECKEN_MS}ms`;
+                } else if (row.marks) {
+                  classes.push(`tile-${row.marks[i]}`);
+                  delay = `${i * 90}ms`;
+                } else if (letter) classes.push('tile-filled');
                 return (
                   <div
                     key={i}
                     className={classes.join(' ')}
-                    style={row.marks ? { animationDelay: `${i * 90}ms` } : undefined}
+                    style={delay ? { animationDelay: delay } : undefined}
                   >
                     {letter}
                   </div>
@@ -248,6 +280,8 @@ export function Wordle({ user, onExit }: GameProps) {
         <StatsSheet
           stats={save.stats ?? EMPTY_STATS}
           finished={finished}
+          canSurrender={!finished && guesses.length > 0 && status !== 'laden'}
+          onSurrender={aufgeben}
           onShare={share}
           onClose={() => setShowStats(false)}
         />
@@ -259,14 +293,20 @@ export function Wordle({ user, onExit }: GameProps) {
 function StatsSheet({
   stats,
   finished,
+  canSurrender,
+  onSurrender,
   onShare,
   onClose,
 }: {
   stats: WordleStats;
   finished: boolean;
+  canSurrender: boolean;
+  onSurrender: () => void;
   onShare: () => void;
   onClose: () => void;
 }) {
+  // Aufgeben beendet die Serie – darum erst beim zweiten Druck.
+  const [aufgebenFrage, aufgebenDruecken] = useRueckfrage();
   const best = Math.max(1, ...stats.distribution);
   const quote = stats.played ? Math.round((stats.won / stats.played) * 100) : 0;
 
@@ -298,6 +338,14 @@ function StatsSheet({
           {finished && (
             <button className="button" onClick={onShare}>
               Ergebnis teilen
+            </button>
+          )}
+          {canSurrender && (
+            <button
+              className={`button ${aufgebenFrage ? 'button-warnung' : 'button-ghost'}`}
+              onClick={() => aufgebenDruecken(onSurrender)}
+            >
+              {aufgebenFrage ? 'Sicher?' : 'Aufgeben'}
             </button>
           )}
           <button className="button button-ghost" onClick={onClose}>
@@ -362,6 +410,10 @@ function Regeln() {
           setzt sie zurück.
         </li>
         <li>Unter 📊 stehen Statistik und Verteilung; dort lässt sich das Ergebnis auch teilen.</li>
+        <li>
+          Ebenfalls unter 📊 kannst du aufgeben, sobald du einmal geraten hast. Das Wort wird dann
+          Buchstabe für Buchstabe aufgedeckt, und es zählt wie ein verlorenes Rätsel.
+        </li>
       </ul>
     </>
   );
