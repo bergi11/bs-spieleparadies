@@ -42,9 +42,11 @@ import {
 import {
   LEKTIONEN,
   ersterSchluss,
+  lektionenMit,
   lektionsRaetsel,
   lektionsSeiten,
 } from '../src/games/waudoku/kniffe.ts';
+import { HUND_TIER, TIERE, mitTier, tierVon } from '../src/games/waudoku/tiere.ts';
 import raetselJson from '../src/games/waudoku/raetsel.json' with { type: 'json' };
 
 const DATEN = raetselJson as Daten;
@@ -480,7 +482,7 @@ for (const lektion of LEKTIONEN) {
     );
   }
 
-  const seiten = lektionsSeiten(lektion, (b) => `B${b}`);
+  const seiten = lektionsSeiten(lektion, (b) => `B${b}`, HUND_TIER);
   const loesung = new Set(loesungsFelder(raetsel));
   pruefe(
     `Tutorial „${lektion.id}“: ✕ nur neben, Hunde nur auf der Lösung`,
@@ -495,6 +497,38 @@ for (const lektion of LEKTIONEN) {
       seiten.some((seite) => seite.art === 'schluss') &&
       !!seiten[seiten.length - 1].merke,
     true,
+  );
+}
+
+// ------------------------------------------------------------------ Tiere
+
+pruefe('Ein Stand ohne Tier bekommt den Hund', tierVon(undefined).id, 'hund');
+pruefe('Ein unbekanntes Tier im Stand wird zum Hund', tierVon('einhorn').id, 'hund');
+const katze = tierVon('katze');
+pruefe('Texte beugen nach dem Geschlecht', mitTier('{Ein|Eine} {Tier}, zwei {Tiere}', katze), 'Eine Katze, zwei Katzen');
+
+// Kein Platzhalter darf stehen bleiben, und bei keinem anderen Tier darf noch
+// von Hunden die Rede sein.
+for (const tier of TIERE) {
+  const texte: string[] = [];
+  for (const lektion of lektionenMit(tier)) {
+    texte.push(lektion.titel, lektion.kurz);
+    if (lektion.art === 'text') texte.push(...lektion.punkte);
+    else {
+      for (const seite of lektionsSeiten(lektion, name, tier)) texte.push(seite.text, seite.merke ?? '');
+    }
+  }
+  for (const r of DATEN.raetsel.filter((_, i) => i % 20 === 0)) {
+    let partie = aufgeben(r, neuePartie(r));
+    for (let s = lernSchritt(r, partie); s; s = lernSchritt(r, partie)) {
+      texte.push(hinweisText(s.hinweis, r.n, name, tier));
+      partie = s.partie;
+    }
+  }
+  pruefe(
+    `Tier „${tier.id}“: Texte sind vollständig (${texte.length})`,
+    texte.filter((t) => /[{}|]/.test(t) || (tier.id !== 'hund' && /Hund/.test(t))).slice(0, 3),
+    [],
   );
 }
 

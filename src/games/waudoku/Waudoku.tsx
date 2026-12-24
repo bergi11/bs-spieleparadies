@@ -42,7 +42,9 @@ import {
   type Zelle,
 } from './logic';
 import raetselJson from './raetsel.json';
-import { HundKopf, Kreuz, bereichName, randKlassen } from './brett';
+import { Kreuz, bereichName, randKlassen } from './brett';
+import { FreudenTier, TierKopf } from './tierbilder';
+import { TIERE, mitTier, tierVon, type Tier, type TierId } from './tiere';
 import { Tutorial } from './Tutorial';
 
 const DATEN = raetselJson as Daten;
@@ -100,6 +102,8 @@ export interface WaudokuSave {
    * Fehlt bei älteren Ständen, siehe `erledigtVon`.
    */
   erledigt?: Partial<Record<Schwierigkeit, number[]>>;
+  /** Welches Tier man setzt. Fehlt bei älteren Ständen – dann ist es der Hund. */
+  tier?: TierId;
   stats: WaudokuStats;
 }
 
@@ -193,7 +197,7 @@ function merken(stats: WaudokuStats, raetsel: Raetsel, partie: Partie): WaudokuS
   };
 }
 
-/** `freut`: Der Spieler hat den Hund selbst gesetzt – dann kläfft er vor Freude. */
+/** `freut`: Der Spieler hat das Tier selbst gesetzt – dann kläfft, miaut oder quakt es. */
 type Effekt = { feld: number; art: 'richtig' | 'falsch'; nr: number; freut?: boolean };
 
 /** So lange bleibt ein Effekt stehen. Ein Hund, der sich freut, kläfft erst nach dem Plopp. */
@@ -210,6 +214,7 @@ export function Waudoku({ user, onExit }: GameProps) {
   const [zeigeHilfe, setZeigeHilfe] = useState(false);
   const [zeigeTutorial, setZeigeTutorial] = useState(false);
   const [zeigeStats, setZeigeStats] = useState(false);
+  const [zeigeTiere, setZeigeTiere] = useState(false);
   const [blattBereit, setBlattBereit] = useState(false);
   const [blattZu, setBlattZu] = useState(false);
   const [effekt, setEffekt] = useState<Effekt | null>(null);
@@ -220,6 +225,7 @@ export function Waudoku({ user, onExit }: GameProps) {
   const [tippFrage, tippDruecken, tippVergessen] = useRueckfrage();
   const [aufgebenFrage, aufgebenDruecken, aufgebenVergessen] = useRueckfrage();
 
+  const tier = tierVon(save.tier);
   const stufe = gueltigeStufe(save.stufe);
   const platz = save.plaetze?.[stufe];
   const erledigt = useMemo(() => erledigtVon(save, stufe), [save, stufe]);
@@ -586,9 +592,18 @@ export function Waudoku({ user, onExit }: GameProps) {
                 ? `${wert} P.`
                 : '0 P.'}
           </span>
+          <button
+            className="wau-tier-knopf"
+            onClick={() => setZeigeTiere(true)}
+            aria-label={`Tier wählen, gerade: ${tier.name}`}
+          >
+            <span>
+              <TierKopf tier={tier.id} voll />
+            </span>
+          </button>
         </div>
 
-        <div className="wau-marken" aria-label={`${gesetzt} von ${n} Hunden gesetzt`}>
+        <div className="wau-marken" aria-label={`${gesetzt} von ${n} ${tier.dativ} gesetzt`}>
           {Array.from({ length: n }, (_, b) => {
             const neu = effekt?.art === 'richtig' && bereiche[effekt.feld] === b;
             return (
@@ -597,7 +612,7 @@ export function Waudoku({ user, onExit }: GameProps) {
                 className={`wau-marke${neu ? ' wau-marke-neu' : ''}`}
                 style={{ '--farbe': `var(--wau-${b + 1})` } as CSSProperties}
               >
-                <HundKopf voll={besetzteBereiche.has(b)} umriss />
+                <TierKopf tier={tier.id} voll={besetzteBereiche.has(b)} umriss />
               </span>
             );
           })}
@@ -631,7 +646,7 @@ export function Waudoku({ user, onExit }: GameProps) {
                   className="wau-hund wau-hund-aufgedeckt"
                   style={{ '--folge': aufgedecktAls } as CSSProperties}
                 >
-                  <HundKopf voll />
+                  <TierKopf tier={tier.id} voll />
                 </span>
               );
             } else if (zelle === HUND) {
@@ -643,13 +658,13 @@ export function Waudoku({ user, onExit }: GameProps) {
                     : '';
               inhalt = (
                 <span className={`wau-hund${klasse}`}>
-                  <HundKopf voll />
+                  <TierKopf tier={tier.id} voll />
                 </span>
               );
             } else if (vorgemerktHier) {
               inhalt = (
                 <span className="wau-hund wau-hund-vorgemerkt">
-                  <HundKopf voll />
+                  <TierKopf tier={tier.id} voll />
                 </span>
               );
             } else if (zelle === KREUZ) {
@@ -692,7 +707,7 @@ export function Waudoku({ user, onExit }: GameProps) {
                 disabled={!laeuft}
                 aria-label={`Zeile ${r + 1}, Spalte ${c + 1}${
                   zelle === HUND || aufgedecktAls !== undefined
-                    ? ': Hund'
+                    ? `: ${tier.name}`
                     : zelle === KREUZ || gesperrt[feld]
                       ? ': ausgeschlossen'
                       : ''
@@ -701,7 +716,7 @@ export function Waudoku({ user, onExit }: GameProps) {
                 {inhalt}
                 {gedacht.has(feld) && (
                   <span key={`gedacht-${hinweis?.nr}`} className="wau-gedacht" aria-hidden="true">
-                    <HundKopf voll />
+                    <TierKopf tier={tier.id} voll />
                     {gedacht.get(feld) && (
                       <span className="wau-gedacht-nr">{gedacht.get(feld)}</span>
                     )}
@@ -710,7 +725,7 @@ export function Waudoku({ user, onExit }: GameProps) {
                 {hier?.art === 'richtig' && <Funken />}
                 {hier?.art === 'falsch' && (
                   <span className="wau-geist" aria-hidden="true">
-                    <HundKopf voll />
+                    <TierKopf tier={tier.id} voll />
                   </span>
                 )}
               </button>
@@ -728,26 +743,29 @@ export function Waudoku({ user, onExit }: GameProps) {
               {hinweis && vorgemerkt.length === 0 ? (
                 <TippBox
                   key={hinweis.nr}
-                  text={hinweisText(hinweis.hinweis, n, bereichName)}
+                  text={hinweisText(hinweis.hinweis, n, bereichName, tier)}
                   onZu={() => setHinweis(null)}
                 />
               ) : (
                 <>
                   <div className="wau-meldung">
                     {vorgemerkt.length > 0 ? (
-                      <div className="wau-bestaetigen" role="group" aria-label="Hunde bestätigen">
+                      <div className="wau-bestaetigen" role="group" aria-label={`${tier.mehrzahl} bestätigen`}>
                         <button className="button button-ghost" onClick={() => setVorgemerkt([])}>
                           Abbrechen
                         </button>
                         <button className="button wau-bestaetigen-ja" onClick={hundeBestaetigen}>
-                          {bestaetigenText(vorgemerkt, partie.zellen, n)}
+                          {bestaetigenText(vorgemerkt, partie.zellen, n, tier)}
                         </button>
                       </div>
                     ) : (
                       <p className="hint">
                         {partie.leben === 0
                           ? 'Kein Leckerli mehr – der nächste Fehler beendet das Rätsel.'
-                          : 'Tippen oder wischen setzt ✕ · Doppeltipp merkt einen Hund vor'}
+                          : mitTier(
+                              'Tippen oder wischen setzt ✕ · Doppeltipp merkt {einen|eine} {Tier} vor',
+                              tier,
+                            )}
                       </p>
                     )}
                   </div>
@@ -805,7 +823,7 @@ export function Waudoku({ user, onExit }: GameProps) {
                 key={hinweis?.nr ?? 'start'}
                 text={
                   hinweis
-                    ? hinweisText(hinweis.hinweis, n, bereichName)
+                    ? hinweisText(hinweis.hinweis, n, bereichName, tier)
                     : 'Tippe auf „Weiter“ für den nächsten Schluss.'
                 }
               />
@@ -822,7 +840,7 @@ export function Waudoku({ user, onExit }: GameProps) {
         ) : (
           <>
             {zustand !== 'gewonnen' && partie.loesungsweg === 'schritte' && (
-              <p className="hint">Alle Hunde sitzen – so führt der Weg zur Lösung.</p>
+              <p className="hint">Alle {tier.mehrzahl} sitzen – so führt der Weg zur Lösung.</p>
             )}
             {durchgespielt ? (
               <>
@@ -854,12 +872,12 @@ export function Waudoku({ user, onExit }: GameProps) {
         !blattZu && (
         <div className="sheet-backdrop">
           <div className="sheet wau-ende">
-            <FreudenHund traurig={zustand !== 'gewonnen'} />
-            <h2>{ueberschrift(zustand)}</h2>
+            <FreudenTier tier={tier.id} traurig={zustand !== 'gewonnen'} />
+            <h2>{ueberschrift(zustand, tier)}</h2>
             {zustand === 'gewonnen' ? (
               <>
                 <p className="wau-punkte-gross">+{punkte(raetsel, partie)} Punkte</p>
-                <p className="muted">{lob(partie)}</p>
+                <p className="muted">{lob(partie, tier)}</p>
               </>
             ) : (
               <p className="muted">
@@ -903,6 +921,7 @@ export function Waudoku({ user, onExit }: GameProps) {
       {zeigeHilfe && (
         <Spielregeln titel="Waudoku" onClose={() => setZeigeHilfe(false)}>
           <Regeln
+            tier={tier}
             onTutorial={() => {
               setZeigeHilfe(false);
               setZeigeTutorial(true);
@@ -911,7 +930,15 @@ export function Waudoku({ user, onExit }: GameProps) {
         </Spielregeln>
       )}
 
-      {zeigeTutorial && <Tutorial onClose={() => setZeigeTutorial(false)} />}
+      {zeigeTutorial && <Tutorial tier={tier} onClose={() => setZeigeTutorial(false)} />}
+
+      {zeigeTiere && (
+        <TierWahl
+          aktiv={tier}
+          onWahl={(id) => persist((vorher) => ({ ...vorher, tier: id }))}
+          onClose={() => setZeigeTiere(false)}
+        />
+      )}
 
       {zeigeStats && <StatsSheet stats={stats} onClose={() => setZeigeStats(false)} />}
     </div>
@@ -928,25 +955,27 @@ function AllesGespielt({ anzahl, stufe }: { anzahl: number; stufe: string | unde
   );
 }
 
-/** Beschriftung des Bestätigungsknopfs – bei einem Hund mit Feld, sonst gezählt. */
-function bestaetigenText(vorgemerkt: number[], zellen: Zelle[], n: number): string {
+/** Beschriftung des Bestätigungsknopfs – bei einem Tier mit Feld, sonst gezählt. */
+function bestaetigenText(vorgemerkt: number[], zellen: Zelle[], n: number, tier: Tier): string {
   const weg = vorgemerkt.filter((f) => zellen[f] === HUND).length;
   const neu = vorgemerkt.length - weg;
-  if (neu === 0) return weg === 1 ? 'Hund entfernen' : `${weg} Hunde entfernen`;
-  if (weg > 0) return `🐶 ${neu} setzen · ${weg} entfernen`;
-  if (neu > 1) return `🐶 ${neu} Hunde setzen`;
+  if (neu === 0) return weg === 1 ? `${tier.name} entfernen` : `${weg} ${tier.mehrzahl} entfernen`;
+  if (weg > 0) return `${tier.emoji} ${neu} setzen · ${weg} entfernen`;
+  if (neu > 1) return `${tier.emoji} ${neu} ${tier.mehrzahl} setzen`;
   const feld = vorgemerkt[0];
-  return `🐶 Hund setzen · Z${zeileVon(feld, n) + 1} S${spalteVon(feld, n) + 1}`;
+  return `${tier.emoji} ${tier.name} setzen · Z${zeileVon(feld, n) + 1} S${spalteVon(feld, n) + 1}`;
 }
 
-function ueberschrift(zustand: Status): string {
-  if (zustand === 'gewonnen') return 'Wuff! Geschafft!';
+function ueberschrift(zustand: Status, tier: Tier): string {
+  if (zustand === 'gewonnen') return `${tier.ruf} Geschafft!`;
   if (zustand === 'verloren') return 'Alle Leckerlis weg';
   return 'Aufgegeben';
 }
 
-function lob(partie: Partie): string {
-  if (partie.leben === LEBEN) return 'Ohne einen einzigen Fehler. Braver Hund!';
+function lob(partie: Partie, tier: Tier): string {
+  if (partie.leben === LEBEN) {
+    return mitTier('Ohne einen einzigen Fehler. {Braver|Brave} {Tier}!', tier);
+  }
   const rest =
     partie.leben === 0
       ? 'keinem Leckerli'
@@ -999,75 +1028,67 @@ function Funken() {
   );
 }
 
-/**
- * Der Hund auf dem Ergebnisblatt. Gewonnen hüpft er, wedelt und schleckt;
- * verloren lässt er Ohren und Schwanz hängen.
- */
-function FreudenHund({ traurig }: { traurig: boolean }) {
-  return (
-    <div className={`wau-freude${traurig ? ' wau-freude-traurig' : ''}`} aria-hidden="true">
-      {!traurig && (
-        <div className="wau-herzen">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <span key={i} style={{ '--i': i } as CSSProperties}>
-              ♥
-            </span>
-          ))}
-        </div>
-      )}
-      <svg viewBox="0 0 200 170" className="wau-freude-hund">
-        <ellipse className="wau-schatten" cx="100" cy="160" rx="60" ry="7" />
-        <g className="wau-koerper-gruppe">
-          <path
-            className="wau-schwanz wau-fell-strich"
-            d="M150 105 C 168 98, 172 80, 166 66"
-            fill="none"
-            strokeWidth="11"
-            strokeLinecap="round"
-          />
-          <rect className="wau-fell" x="62" y="128" width="16" height="28" rx="8" />
-          <rect className="wau-fell" x="128" y="128" width="16" height="28" rx="8" />
-          <ellipse className="wau-fell" cx="110" cy="112" rx="46" ry="32" />
-          <ellipse className="wau-schnauze" cx="102" cy="120" rx="22" ry="16" />
-          <rect className="wau-fell" x="80" y="132" width="16" height="25" rx="8" />
-          <rect className="wau-fell" x="112" y="132" width="16" height="25" rx="8" />
-          <path className="wau-halsband" d="M60 98 Q 82 112 104 96" fill="none" strokeWidth="7" strokeLinecap="round" />
-          <circle className="wau-marke-anhaenger" cx="82" cy="108" r="5" />
-
-          <g className="wau-kopf-gruppe">
-            <ellipse className="wau-ohr wau-ohr-links" cx="52" cy="52" rx="13" ry="24" />
-            <ellipse className="wau-ohr wau-ohr-rechts" cx="112" cy="52" rx="13" ry="24" />
-            <circle className="wau-fell" cx="82" cy="62" r="34" />
-            <ellipse className="wau-schnauze" cx="82" cy="78" rx="19" ry="14" />
-            <ellipse className="wau-backe" cx="58" cy="74" rx="6" ry="4" />
-            <ellipse className="wau-backe" cx="106" cy="74" rx="6" ry="4" />
-            {traurig ? (
-              <>
-                <circle className="wau-auge" cx="70" cy="58" r="4" />
-                <circle className="wau-auge" cx="94" cy="58" r="4" />
-                <path className="wau-strich" d="M62 49 L 74 46 M90 46 L 102 49" fill="none" strokeWidth="3" strokeLinecap="round" />
-                <path className="wau-strich" d="M74 90 Q 82 85 90 90" fill="none" strokeWidth="3" strokeLinecap="round" />
-              </>
-            ) : (
-              <>
-                {/* Zugekniffene Augen – so sieht ein Hund aus, der sich freut. */}
-                <path className="wau-strich" d="M63 59 Q 70 51 77 59" fill="none" strokeWidth="4" strokeLinecap="round" />
-                <path className="wau-strich" d="M87 59 Q 94 51 101 59" fill="none" strokeWidth="4" strokeLinecap="round" />
-                <path className="wau-zunge" d="M75 86 Q 75 102 82 102 Q 89 102 89 86 Z" />
-                <path className="wau-strich" d="M70 84 Q 82 92 94 84" fill="none" strokeWidth="3" strokeLinecap="round" />
-              </>
-            )}
-            <ellipse className="wau-nase" cx="82" cy="72" rx="7" ry="5" />
-          </g>
-        </g>
-      </svg>
-    </div>
-  );
-}
+/* ------------------------------------------------------------------ *
+ * Blätter                                                             *
+ * ------------------------------------------------------------------ */
 
 /* ------------------------------------------------------------------ *
  * Blätter                                                             *
  * ------------------------------------------------------------------ */
+
+/** Die Wahl gilt sofort; das angetippte Tier führt dabei vor, wie es sich freut. */
+function TierWahl({
+  aktiv,
+  onWahl,
+  onClose,
+}: {
+  aktiv: Tier;
+  onWahl: (id: TierId) => void;
+  onClose: () => void;
+}) {
+  const [freut, setFreut] = useState<{ id: TierId; nr: number } | null>(null);
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div
+        className="sheet"
+        role="dialog"
+        aria-label="Tier wählen"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <h2>Welches Tier?</h2>
+        <div className="wau-tierwahl">
+          {TIERE.map((t) => {
+            const hier = freut?.id === t.id;
+            return (
+              <button
+                key={t.id}
+                className={`wau-tierwahl-tier${t.id === aktiv.id ? ' wau-tierwahl-aktiv' : ''}`}
+                aria-pressed={t.id === aktiv.id}
+                onClick={() => {
+                  setFreut((vorher) => ({ id: t.id, nr: (vorher?.nr ?? 0) + 1 }));
+                  onWahl(t.id);
+                }}
+              >
+                <span
+                  key={hier ? freut.nr : 'ruhig'}
+                  className={`wau-hund${hier ? ' wau-hund-neu wau-hund-freut' : ''}`}
+                >
+                  <TierKopf tier={t.id} voll />
+                </span>
+                {t.name}
+              </button>
+            );
+          })}
+        </div>
+        <div className="sheet-actions">
+          <button className="button" onClick={onClose}>
+            Fertig
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function StatsSheet({ stats, onClose }: { stats: WaudokuStats; onClose: () => void }) {
   const quote = stats.gespielt ? Math.round((stats.geloest / stats.gespielt) * 100) : 0;
@@ -1103,16 +1124,19 @@ function Stat({ label, value }: { label: string; value: number | string }) {
   );
 }
 
-function Regeln({ onTutorial }: { onTutorial: () => void }) {
+function Regeln({ tier, onTutorial }: { tier: Tier; onTutorial: () => void }) {
+  const t = (text: string) => mitTier(text, tier);
   return (
     <>
-      <p>Setze in das Gitter so viele Hunde, wie es Zeilen hat.</p>
+      <p>{t('Setze in das Gitter so viele {Tiere}, wie es Zeilen hat.')}</p>
       <ul>
-        <li>In jedem farbigen Bereich sitzt genau ein Hund.</li>
-        <li>In jeder Zeile und jeder Spalte ebenso genau einer.</li>
+        <li>{t('In jedem farbigen Bereich sitzt genau {ein|eine} {Tier}.')}</li>
+        <li>{t('In jeder Zeile und jeder Spalte ebenso genau {einer|eine}.')}</li>
         <li>
-          Hunde berühren sich nicht – weder nebeneinander noch über Eck. Rund um einen Hund sind
-          alle acht Nachbarfelder frei.
+          {t(
+            '{Tiere} berühren sich nicht – weder nebeneinander noch über Eck. Rund um ' +
+              '{einen|eine} {Tier} sind alle acht Nachbarfelder frei.',
+          )}
         </li>
         <li>Jedes Rätsel hat genau eine Lösung und geht ohne Raten auf.</li>
       </ul>
@@ -1125,23 +1149,34 @@ function Regeln({ onTutorial }: { onTutorial: () => void }) {
       <ul>
         <li>Einmal tippen setzt ein ✕ für „hier sicher nicht“ – nochmal tippen nimmt es weg.</li>
         <li>
-          Über mehrere Felder wischen kreuzt sie alle auf einmal. Beginnst du auf einem ✕, nimmt
-          der Wisch die ✕ stattdessen weg. Hunde bleiben dabei, wo sie sind.
+          {t(
+            'Über mehrere Felder wischen kreuzt sie alle auf einmal. Beginnst du auf einem ' +
+              '✕, nimmt der Wisch die ✕ stattdessen weg. {Tiere} bleiben dabei, wo sie sind.',
+          )}
         </li>
         <li>
-          Doppelt tippen merkt einen Hund vor. Du kannst mehrere vormerken, um eine Idee
-          durchzuspielen – sie kosten nichts. Gesetzt werden sie alle zusammen mit „Hunde setzen“
-          unter dem Brett; „Abbrechen“ nimmt alle Vormerkungen wieder weg.
+          {t(
+            'Doppelt tippen merkt {einen|eine} {Tier} vor. Du kannst mehrere vormerken, um ' +
+              'eine Idee durchzuspielen – sie kosten nichts. Gesetzt werden sie alle zusammen ' +
+              'mit „{Tiere} setzen“ unter dem Brett; „Abbrechen“ nimmt alle Vormerkungen ' +
+              'wieder weg.',
+          )}
         </li>
         <li>
-          Ein zweiter Doppeltipp auf einen vorgemerkten Hund nimmt nur diesen zurück. Genauso merkst
-          du einen gesetzten Hund zum Entfernen vor.
+          {t(
+            'Ein zweiter Doppeltipp auf {einen vorgemerkten|eine vorgemerkte} {Tier} nimmt ' +
+              'nur {diesen|diese} zurück. Genauso merkst du {einen gesetzten|eine gesetzte} ' +
+              '{Tier} zum Entfernen vor.',
+          )}
         </li>
         <li>
-          Ein Hund sperrt seine Zeile, seine Spalte, seinen Bereich und die acht Felder rundherum.
-          Diese Felder bekommen automatisch ein blasses ✕.
+          {t(
+            '{Ein|Eine} {Tier} sperrt {seine|ihre} Zeile, {seine|ihre} Spalte, ' +
+              '{seinen|ihren} Bereich und die acht Felder rundherum. Diese Felder bekommen ' +
+              'automatisch ein blasses ✕.',
+          )}
         </li>
-        <li>Die Köpfe oben zeigen, welcher Bereich schon seinen Hund hat.</li>
+        <li>{t('Die Köpfe oben zeigen, welcher Bereich schon {seinen|seine} {Tier} hat.')}</li>
       </ul>
 
       <h3>Leckerlis und Punkte</h3>
@@ -1155,44 +1190,67 @@ function Regeln({ onTutorial }: { onTutorial: () => void }) {
           also {abzugJeLeben('leicht')}.
         </li>
         <li>
-          Ein Hund an falscher Stelle kostet ein Leckerli, das Feld bekommt ein ✕. Ohne Leckerli
-          darfst du weiterspielen, aber der nächste Fehler beendet das Rätsel ohne Punkte.
+          {t(
+            '{Ein|Eine} {Tier} an falscher Stelle kostet ein Leckerli, das Feld bekommt ein ' +
+              '✕. Ohne Leckerli darfst du weiterspielen, aber der nächste Fehler beendet das ' +
+              'Rätsel ohne Punkte.',
+          )}
         </li>
         <li>Aufgeben geht jederzeit, bringt aber ebenfalls keine Punkte.</li>
         <li>
-          Endet ein Rätsel ohne Sieg, wählst du: alle fehlenden Hunde auf einmal aufdecken, oder
-          Schritt für Schritt zur Lösung – jeder Schluss mit Erklärung, wie bei einem Tipp, nur
-          kostenlos.
+          {t(
+            'Endet ein Rätsel ohne Sieg, wählst du: alle fehlenden {Tiere} auf einmal ' +
+              'aufdecken, oder Schritt für Schritt zur Lösung – jeder Schluss mit Erklärung, ' +
+              'wie bei einem Tipp, nur kostenlos.',
+          )}
         </li>
       </ul>
 
       <h3>Tipps</h3>
       <ul>
         <li>
-          Ein Tipp kostet ein Leckerli. Er zeigt den nächsten einfachen Schluss, erklärt ihn und
-          trägt ihn gleich ein – meist ein paar ✕, manchmal einen Hund.
+          {t(
+            'Ein Tipp kostet ein Leckerli. Er zeigt den nächsten einfachen Schluss, erklärt ' +
+              'ihn und trägt ihn gleich ein – meist ein paar ✕, manchmal {einen|eine} {Tier}.',
+          )}
         </li>
         <li>Die Felder, aus denen der Schluss folgt, leuchten auf dem Brett.</li>
         <li>
-          Geht der Schluss von einem Hund aus, der nur gedacht ist („säße hier einer, …“), steht
-          dort ein blasser, gestrichelt umrandeter Hund. Zieht er weitere nach sich, sind sie
-          nummeriert wie im Text: ①, ②, …
+          {t(
+            'Geht der Schluss von {einem|einer} {Tier} aus, {der|die} nur gedacht ist ' +
+              '(„säße hier {einer|eine}, …“), steht dort {ein blasser, gestrichelt ' +
+              'umrandeter|eine blasse, gestrichelt umrandete} {Tier}. Zieht {er|sie} weitere ' +
+              'nach sich, sind sie nummeriert wie im Text: ①, ②, …',
+          )}
         </li>
-        <li>Steht irgendwo ein ✕ auf einem Hundefeld, nimmt der Tipp es zuerst weg.</li>
+        <li>
+          {t(
+            'Steht irgendwo ein ✕ auf einem Feld, auf das {ein|eine} {Tier} gehört, nimmt ' +
+              'der Tipp es zuerst weg.',
+          )}
+        </li>
       </ul>
 
       <h3>Für den Anfang</h3>
       <ul>
         <li>
-          Liegt ein Bereich ganz in einer Zeile, gehört deren Hund ihm – der Rest der Zeile bekommt
-          ein ✕.
+          {t(
+            'Liegt ein Bereich ganz in einer Zeile, gehört deren {Tier} ihm – der Rest der ' +
+              'Zeile bekommt ein ✕.',
+          )}
         </li>
         <li>
-          Würde ein Hund auf einem Feld einen ganzen Bereich zusperren, kann er dort nicht sitzen.
+          {t(
+            'Würde {ein|eine} {Tier} auf einem Feld einen ganzen Bereich zusperren, kann ' +
+              '{er|sie} dort nicht sitzen.',
+          )}
         </li>
         <li>
-          Auf Schwer hilft manchmal nur eine Annahme: Was wäre, wenn hier ein Hund säße? Folgt
-          daraus nach ein, zwei erzwungenen Hunden ein leerer Bereich, bekommt das Feld ein ✕.
+          {t(
+            'Auf Schwer hilft manchmal nur eine Annahme: Was wäre, wenn hier {ein|eine} ' +
+              '{Tier} säße? Folgt daraus nach ein, zwei erzwungenen {Tieren} ein leerer ' +
+              'Bereich, bekommt das Feld ein ✕.',
+          )}
         </li>
       </ul>
 

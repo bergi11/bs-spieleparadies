@@ -231,6 +231,16 @@ veröffentlichte Seite gehören zu `wrangler secret put` – niemals unter
     `check:waudoku` prüft, dass jede Lektion noch ihren Kniff zeigt. Wer den
     Solver ändert, sieht dort, ob ein Beispiel nicht mehr passt.
 
+    Statt des Hundes lassen sich Katze, Kuh, Hahn oder Frosch setzen (runder
+    Knopf neben den Punkten). Die Wahl liegt als `tier` im Spielstand, fehlt sie,
+    ist es der Hund; am Rätsel ändert sie nichts, im Regelkern heißt jedes Tier
+    `HUND`. Namen und Beugung stehen in `tiere.ts`, Zeichnungen in
+    `tierbilder.tsx`. Texte, in denen das Tier vorkommt, werden mit `mitTier`
+    gebaut (`{ein|eine} {Tier}`) – nie „Hund“ fest hineinschreiben;
+    `check:waudoku` prüft das für Tipps und Tutorial. Statt zu kläffen miaut,
+    muht, kräht oder quakt das Tier (Keyframes bei `.wau-hund-freut`), auch
+    das ohne Ton.
+
   - Sudoku – klassisch 9×9, Spiel-ID `sudoku`. Leicht, Mittel und Schwer mit
     derselben Stufenwahl wie Waudoku (`src/components/StufenWahl.tsx`); auch
     Tippkasten (`TippBox`) und Rückfrage-Knopf (`src/lib/useRueckfrage.ts`)
