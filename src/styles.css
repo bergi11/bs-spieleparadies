@@ -44,6 +44,24 @@
   --wau-zunge: #ff6f91;
   --wau-keks: #d99a52;
   --wau-krume: #a8692f;
+  /* Die übrigen Tiere von Waudoku; `.wau-tier-*` legt sie über die Hundefarben. */
+  --wau-katze-fell: #8f97a8;
+  --wau-katze-ohr: #6c7486;
+  --wau-katze-schnauze: #eef0f5;
+  --wau-katze-nase: #ff8fa8;
+  --wau-kuh-fell: #fffaf2;
+  --wau-kuh-ohr: #8a5f45;
+  --wau-kuh-schnauze: #f7b3b8;
+  --wau-kuh-fleck: #b07a55;
+  --wau-kuh-horn: #d9c7a0;
+  --wau-hahn-fell: #fff6e6;
+  --wau-hahn-kamm: #e5383b;
+  --wau-hahn-schnabel: #ff9f1c;
+  --wau-hahn-feder-1: #1f7a6d;
+  --wau-hahn-feder-2: #c8622d;
+  --wau-frosch-fell: #4fa84f;
+  --wau-frosch-ohr: #3c8a40;
+  --wau-frosch-bauch: #a6dc8c;
   /* Die neun Ziffernfarben von Sudoku – jede 1 auf dem Brett hat dieselbe.
      Sie stehen als Schrift auf dem Seitengrund und haben darum im hellen
      Schema dunklere Werte. */
@@ -3822,6 +3840,74 @@ h3 {
   fill: var(--wau-dunkel);
 }
 
+/* Die anderen Tiere tauschen nur die Farben der gemeinsamen Teile. Was es beim
+   Hund nicht gibt, steht darunter. */
+.wau-tier-katze {
+  --wau-fell: var(--wau-katze-fell);
+  --wau-ohr: var(--wau-katze-ohr);
+  --wau-schnauze: var(--wau-katze-schnauze);
+}
+
+.wau-tier-kuh {
+  --wau-fell: var(--wau-kuh-fell);
+  --wau-ohr: var(--wau-kuh-ohr);
+  --wau-schnauze: var(--wau-kuh-schnauze);
+}
+
+.wau-tier-hahn {
+  --wau-fell: var(--wau-hahn-fell);
+}
+
+.wau-tier-frosch {
+  --wau-fell: var(--wau-frosch-fell);
+  --wau-ohr: var(--wau-frosch-ohr);
+  --wau-schnauze: #fff;
+}
+
+.wau-linie,
+.wau-streifen {
+  fill: none;
+  stroke: var(--wau-dunkel);
+  stroke-linecap: round;
+}
+
+.wau-streifen {
+  stroke: var(--wau-ohr);
+}
+
+.wau-ohr-innen,
+.wau-nase-rosa {
+  fill: var(--wau-katze-nase);
+}
+
+.wau-horn {
+  fill: var(--wau-kuh-horn);
+}
+
+.wau-fleck {
+  fill: var(--wau-kuh-fleck);
+}
+
+.wau-kamm {
+  fill: var(--wau-hahn-kamm);
+}
+
+.wau-schnabel {
+  fill: var(--wau-hahn-schnabel);
+}
+
+.wau-bauch,
+.wau-blase {
+  fill: var(--wau-frosch-bauch);
+}
+
+/* Die Schallblasen sind leer, bis der Frosch quakt. */
+.wau-blase {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0);
+}
+
 /* In der Leiste oben trägt jeder Kopf die Farbe seines Bereichs: als Linie,
    solange der Hund fehlt, ausgemalt, sobald er sitzt. */
 .wau-kopf-marke .wau-fell,
@@ -3850,6 +3936,15 @@ h3 {
 .wau-kopf-marke.wau-kopf-voll .wau-auge,
 .wau-kopf-marke.wau-kopf-voll .wau-nase {
   fill: var(--wau-dunkel);
+}
+
+/* Flecken, Streifen und Schallblasen sind in der kleinen Leiste nur Unruhe. */
+.wau-kopf-marke .wau-detail {
+  display: none;
+}
+
+.wau-kopf-marke:not(.wau-kopf-voll) .wau-linie {
+  stroke: var(--farbe);
 }
 
 .wau-brett {
@@ -4083,6 +4178,164 @@ h3 {
   6%,
   62% {
     transform: scaleY(0.3);
+  }
+}
+
+/* Jedes Tier ruft auf seine Art. Alles bleibt unter einer Sekunde, damit es in
+   `FREUDE_MS` passt. */
+
+/* Die Katze reckt den Kopf schräg hoch und miaut einmal lang. */
+.wau-hund-freut .wau-tier-katze {
+  animation-name: wau-miauen;
+}
+
+.wau-hund-freut .wau-tier-katze .wau-maul,
+.wau-hund-freut .wau-tier-kuh .wau-maul {
+  animation-name: wau-maul-lang;
+}
+
+/* Die Kuh holt unten Schwung und muht mit gestrecktem Hals. */
+.wau-hund-freut .wau-tier-kuh {
+  animation-name: wau-muhen;
+}
+
+/* Der Hahn macht sich lang: drei kurze Rufe, ein langer. */
+.wau-hund-freut .wau-tier-hahn {
+  animation-name: wau-kraehen;
+}
+
+.wau-hund-freut .wau-tier-hahn .wau-maul {
+  animation-name: wau-maul-kikeriki;
+}
+
+/* Der Frosch hüpft und bläht zweimal die Backen. */
+.wau-hund-freut .wau-tier-frosch {
+  animation-name: wau-quaken;
+}
+
+.wau-hund-freut .wau-blase {
+  animation: wau-blaehen 0.9s ease-in-out 0.35s both;
+}
+
+@keyframes wau-miauen {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  60% {
+    transform: translateY(-9%) rotate(-13deg);
+  }
+  40% {
+    transform: translateY(-11%) rotate(-10deg);
+  }
+  80% {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes wau-maul-lang {
+  0%,
+  10%,
+  82%,
+  100% {
+    transform: scaleY(0);
+  }
+  28%,
+  62% {
+    transform: scaleY(1.15);
+  }
+}
+
+@keyframes wau-muhen {
+  0%,
+  100% {
+    transform: none;
+  }
+  14% {
+    transform: translateY(5%) scale(1.04, 0.92);
+  }
+  32%,
+  64% {
+    transform: translateY(-5%) scale(0.97, 1.1);
+  }
+  48% {
+    transform: translateY(-5%) scale(0.97, 1.1) rotate(4deg);
+  }
+}
+
+@keyframes wau-kraehen {
+  0%,
+  100% {
+    transform: none;
+  }
+  8%,
+  22%,
+  36% {
+    transform: translateY(-6%) scaleY(1.06) rotate(-5deg);
+  }
+  15%,
+  29% {
+    transform: rotate(3deg);
+  }
+  52%,
+  80% {
+    transform: translateY(-9%) scale(0.95, 1.16) rotate(-9deg);
+  }
+}
+
+@keyframes wau-maul-kikeriki {
+  0%,
+  15%,
+  29%,
+  43%,
+  90%,
+  100% {
+    transform: scaleY(0);
+  }
+  8%,
+  22%,
+  36%,
+  52%,
+  80% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes wau-quaken {
+  0%,
+  100% {
+    transform: none;
+  }
+  10% {
+    transform: scale(1.08, 0.82);
+  }
+  26% {
+    transform: translateY(-20%) scale(0.95, 1.08);
+  }
+  42% {
+    transform: scale(1.08, 0.88);
+  }
+  54%,
+  72% {
+    transform: none;
+  }
+  64%,
+  84% {
+    transform: scale(1.05, 0.95);
+  }
+}
+
+@keyframes wau-blaehen {
+  0%,
+  42%,
+  74%,
+  100% {
+    transform: scale(0);
+  }
+  58%,
+  88% {
+    transform: scale(1);
   }
 }
 
@@ -4418,6 +4671,59 @@ h3 {
   gap: 0.75rem;
 }
 
+/* 44 px zum Treffen, aber mit negativem Rand – das Brett soll davon keinen
+   Platz verlieren. */
+.wau-tier-knopf {
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.6rem 0;
+  padding: 0.3rem;
+  border: 0;
+  background: none;
+}
+
+.wau-tier-knopf > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0.2rem;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface-2);
+}
+
+.wau-tierwahl {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin: 0.75rem 0 1.25rem;
+}
+
+.wau-tierwahl-tier {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  width: calc((100% - 1.2rem) / 3);
+  padding: 0.75rem 0.4rem 0.6rem;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+}
+
+.wau-tierwahl-tier .wau-hund {
+  width: 3.75rem;
+  height: 3.75rem;
+}
+
+.wau-tierwahl-aktiv {
+  border-color: var(--wau-1);
+}
+
 .wau-wert {
   min-width: 3.6rem;
   padding: 0.2rem 0.55rem;
@@ -4566,6 +4872,56 @@ h3 {
 
 .wau-freude .wau-marke-anhaenger {
   fill: var(--present);
+}
+
+.wau-freude .wau-maul {
+  transform: none;
+}
+
+.wau-freude-traurig .wau-maul {
+  transform: scaleY(0);
+}
+
+.wau-freude .wau-blase {
+  animation: wau-blaehen 1.4s ease-in-out infinite;
+}
+
+.wau-freude-traurig .wau-blase {
+  animation: none;
+}
+
+.wau-bein {
+  fill: none;
+  stroke: var(--wau-hahn-schnabel);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wau-feder-1 {
+  fill: var(--wau-hahn-feder-1);
+}
+
+.wau-feder-2 {
+  fill: var(--wau-hahn-feder-2);
+}
+
+.wau-federn {
+  transform-origin: 140px 115px;
+  animation: wau-federn 0.35s ease-in-out infinite alternate;
+}
+
+.wau-freude-traurig .wau-federn {
+  animation: none;
+  transform: rotate(38deg);
+}
+
+@keyframes wau-federn {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(7deg);
+  }
 }
 
 .wau-koerper-gruppe {
@@ -4753,6 +5109,9 @@ h3 {
   .wau-hund .wau-kopf,
   .wau-hund .wau-auge,
   .wau-hund-freut .wau-maul,
+  .wau-hund-freut .wau-blase,
+  .wau-freude .wau-blase,
+  .wau-federn,
   .wau-feld-quelle::before {
     animation: none;
   }

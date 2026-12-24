@@ -28,6 +28,7 @@ import {
   type Raetsel,
   type Zelle,
 } from './logic';
+import { mitTier, type Tier } from './tiere';
 
 type Name = (bereich: number) => string;
 
@@ -78,8 +79,8 @@ export const LEKTIONEN: Lektion[] = [
   {
     art: 'brett',
     id: 'sperren',
-    titel: 'Hunde sperren',
-    kurz: 'Was ein Hund ausschließt – und wo nur noch ein Platz bleibt.',
+    titel: '{Tiere} sperren',
+    kurz: 'Was {ein|eine} {Tier} ausschließt – und wo nur noch ein Platz bleibt.',
     ab: 'leicht',
     brett: ['ABBBB', 'BBBCC', 'BBBCC', 'DDBCC', 'DEEEE'],
     vorlauf: 1,
@@ -87,17 +88,17 @@ export const LEKTIONEN: Lektion[] = [
     erwartet: 'einzeln',
     zeigeSperre: true,
     einleitung: () =>
-      'In jede Zeile, jede Spalte und jeden Bereich gehört genau ein Hund, und Hunde berühren ' +
-      'sich nicht – auch nicht über Eck. Jeder Hund sperrt also seine Zeile, seine Spalte, ' +
-      'seinen Bereich und die acht Felder rundherum. Oben links sitzt schon einer; die ' +
+      'In jede Zeile, jede Spalte und jeden Bereich gehört genau {ein|eine} {Tier}, und {Tiere} berühren ' +
+      'sich nicht – auch nicht über Eck. {Jeder|Jede} {Tier} sperrt also {seine|ihre} Zeile, {seine|ihre} Spalte, ' +
+      '{seinen|ihren} Bereich und die acht Felder rundherum. Oben links sitzt schon {einer|eine}; die ' +
       'leuchtenden Felder sind für alle anderen tabu. Im Spiel bekommen sie von selbst ein ' +
       'blasses ✕.',
     frage: (name) =>
       `Schau dir den Bereich ${name(3)} unten links an. Wie viele seiner Felder sind noch frei?`,
     merke:
-      'Nach jedem neuen Hund lohnt ein Blick übers Brett: Hat eine Zeile, eine Spalte oder ein ' +
-      'Bereich nur noch ein freies Feld, sitzt der Hund dort. Ein Hund zieht so oft den ' +
-      'nächsten nach sich – hier ging das bis zum Schluss.',
+      'Nach {jedem neuen|jeder neuen} {Tier} lohnt ein Blick übers Brett: Hat eine Zeile, eine Spalte oder ein ' +
+      'Bereich nur noch ein freies Feld, sitzt {der|die} {Tier} dort. {Ein|Eine} {Tier} zieht so oft ' +
+      '{den nächsten|die nächste} nach sich – hier ging das bis zum Schluss.',
   },
   {
     art: 'brett',
@@ -111,8 +112,8 @@ export const LEKTIONEN: Lektion[] = [
     erwartet: 'liegtIn',
     einleitung: () =>
       'Fang bei den kleinsten Bereichen an – sie haben die wenigsten Möglichkeiten. Liegt ein ' +
-      'Bereich ganz in einer Zeile, muss sein Hund in dieser Zeile sitzen. Und weil jede Zeile ' +
-      'nur einen Hund hat, ist er dort der einzige.',
+      'Bereich ganz in einer Zeile, muss {sein|seine} {Tier} in dieser Zeile sitzen. Und weil jede Zeile ' +
+      'nur {einen|eine} {Tier} hat, ist {er dort der|sie dort die} einzige.',
     frage: (name) =>
       `Der Bereich ${name(0)} oben links hat nur zwei Felder, und beide liegen in Zeile 1. ` +
       'Welche Felder der Zeile scheiden damit aus?',
@@ -125,16 +126,16 @@ export const LEKTIONEN: Lektion[] = [
     art: 'brett',
     id: 'fegt-leer',
     titel: 'Was alles zusperrt',
-    kurz: 'Ein Feld, dessen Hund einen Bereich leer fegen würde, fällt weg.',
+    kurz: 'Ein Feld, dessen {Tier} einen Bereich leer fegen würde, fällt weg.',
     ab: 'leicht',
     brett: ['AABBB', 'CCBBB', 'CCDBB', 'DDDDE', 'DDEEE'],
     vorlauf: 1,
     schritte: 1,
     erwartet: 'fegtLeer',
     einleitung: () =>
-      'Wir bleiben beim Brett von eben. Frag dich bei einem Feld: Was würde ein Hund hier ' +
+      'Wir bleiben beim Brett von eben. Frag dich bei einem Feld: Was würde {ein|eine} {Tier} hier ' +
       'sperren? Nimmt er einem anderen Bereich alle freien Felder weg, hätte der keinen Platz ' +
-      'mehr für seinen Hund – also kann hier keiner sitzen.',
+      'mehr für {seinen|seine} {Tier} – also kann hier {keiner|keine} sitzen.',
     frage: (name) =>
       `${name(0)} hat noch zwei freie Felder nebeneinander. Welche Felder in Zeile 2 berühren ` +
       'beide auf einmal?',
@@ -147,7 +148,7 @@ export const LEKTIONEN: Lektion[] = [
     art: 'brett',
     id: 'zeile-in-bereich',
     titel: 'Zeile in einem Bereich',
-    kurz: 'Andersherum: Gehört eine ganze Zeile einem Bereich, gehört ihm deren Hund.',
+    kurz: 'Andersherum: Gehört eine ganze Zeile einem Bereich, gehört ihm deren {Tier}.',
     ab: 'leicht',
     brett: ['AAABC', 'ADBBC', 'DDDEC', 'DDEEE', 'EEEEE'],
     vorlauf: 1,
@@ -155,8 +156,8 @@ export const LEKTIONEN: Lektion[] = [
     erwartet: 'liegtIn',
     einleitung: (name) =>
       'Der Kniff mit dem Bereich in einer Zeile geht auch andersherum. Liegen alle freien Felder ' +
-      'einer Zeile in einem einzigen Bereich, sitzt der Hund dieser Zeile in diesem Bereich – ' +
-      `und der Bereich hat keinen Platz für einen zweiten. Die ✕ rechts stehen schon: ${name(2)} ` +
+      'einer Zeile in einem einzigen Bereich, sitzt {der|die} {Tier} dieser Zeile in diesem Bereich – ' +
+      `und der Bereich hat keinen Platz für {einen zweiten|eine zweite}. Die ✕ rechts stehen schon: ${name(2)} ` +
       'liegt ganz in Spalte 5.',
     frage: () =>
       'Schau auf Zeile 5 ganz unten. Zu welchem Bereich gehören ihre Felder – und was folgt ' +
@@ -180,10 +181,10 @@ export const LEKTIONEN: Lektion[] = [
       'Brett kommen aus dem Kniff „Was alles zusperrt“ – sie sind schon eingetragen.',
     frage: (name) =>
       `${name(3)} und ${name(4)} unten haben nur noch freie Felder in den Zeilen 4 und 5. Zwei ` +
-      'Bereiche, zwei Zeilen – wem gehören dann die beiden Hunde dieser Zeilen?',
+      'Bereiche, zwei Zeilen – wem gehören dann die beiden {Tiere} dieser Zeilen?',
     merke:
       'Zähl ab: Passen die freien Felder von zwei Bereichen zusammen in zwei Zeilen (oder ' +
-      'Spalten), brauchen sie beide Hunde dieser Zeilen. Für alle anderen ist dort kein Platz. ' +
+      'Spalten), brauchen sie beide {Tiere} dieser Zeilen. Für alle anderen ist dort kein Platz. ' +
       'Das klappt auch mit drei Bereichen in drei Zeilen – und mit Zeilen, die sich zwei ' +
       'Bereiche teilen.',
   },
@@ -209,22 +210,22 @@ export const LEKTIONEN: Lektion[] = [
     erwartet: 'annahme',
     einleitung: () =>
       'Auf Schwer reichen die Kniffe bis hierhin nicht immer. Dann hilft eine Probe im Kopf: ' +
-      'Setz gedanklich einen Hund und schau, was er erzwingt. Bleibt danach für eine Zeile, ' +
+      'Setz gedanklich {einen|eine} {Tier} und schau, was {er|sie} erzwingt. Bleibt danach für eine Zeile, ' +
       'eine Spalte oder einen Bereich kein Platz mehr, war die Annahme falsch. Die ✕ der ' +
       'einfachen Kniffe sind hier schon eingetragen.',
     frage: () =>
-      'Probier es mit dem blassen Hund ①: Säße dort wirklich einer – welche Felder wären dann ' +
+      'Probier es mit {dem|der} blassen {Tier} ①: Säße dort wirklich {einer|eine} – welche Felder wären dann ' +
       'gesperrt, und wo bliebe nur noch ein Platz?',
     merke:
       'Nimm für eine Annahme ein Feld, das viel sperrt, etwa eines neben einem kleinen Bereich. ' +
-      'Als Gedankenstütze kannst du Hunde per Doppeltipp vormerken – das kostet nichts, und ' +
+      'Als Gedankenstütze kannst du {Tiere} per Doppeltipp vormerken – das kostet nichts, und ' +
       '„Abbrechen“ räumt sie wieder weg. Was sie sperren würden, musst du selbst sehen.',
   },
   {
     art: 'brett',
     id: 'uebung',
     titel: 'Ein ganzes Rätsel',
-    kurz: 'Alle Kniffe zusammen, Schluss für Schluss bis zum letzten Hund.',
+    kurz: 'Alle Kniffe zusammen, Schluss für Schluss bis {zum|zur} letzten {Tier}.',
     ab: null,
     brett: ['AABBC', 'DDBBC', 'DDDEC', 'DDDEC', 'DDDEE'],
     vorlauf: 0,
@@ -251,7 +252,7 @@ export const LEKTIONEN: Lektion[] = [
       'Schau rund um kleine Bereiche: Was alle ihre freien Felder berührt, bekommt ein ✕.',
       'Setz ✕ großzügig – Wischen geht schneller als Tippen. Jedes ✕ macht den nächsten Schluss ' +
         'leichter sichtbar.',
-      'Nach jedem neuen Hund und jedem neuen ✕: Hat irgendwo nur noch ein Feld Platz?',
+      'Nach {jedem neuen|jeder neuen} {Tier} und jedem neuen ✕: Hat irgendwo nur noch ein Feld Platz?',
       'Hängst du fest, zähl ab: Welche zwei oder drei Bereiche teilen sich dieselben Zeilen oder ' +
         'Spalten?',
       'Erst ganz zum Schluss eine Annahme durchdenken. Raten kostet Leckerlis, Denken nicht.',
@@ -259,6 +260,23 @@ export const LEKTIONEN: Lektion[] = [
     ],
   },
 ];
+
+/** Die Lektionen, in allen Texten mit dem gewählten Tier. */
+export function lektionenMit(tier: Tier): Lektion[] {
+  const t = (text: string) => mitTier(text, tier);
+  return LEKTIONEN.map((lektion) => {
+    const kopf = { titel: t(lektion.titel), kurz: t(lektion.kurz) };
+    if (lektion.art === 'text') return { ...lektion, ...kopf, punkte: lektion.punkte.map(t) };
+    const { einleitung, frage } = lektion;
+    return {
+      ...lektion,
+      ...kopf,
+      einleitung: (name) => t(einleitung(name)),
+      frage: frage && ((name) => t(frage(name))),
+      merke: t(lektion.merke),
+    };
+  });
+}
 
 /** Macht aus den Buchstaben ein Rätsel; die Lösung rechnet der Solver aus. */
 export function lektionsRaetsel(lektion: BrettLektion): Raetsel {
@@ -280,7 +298,7 @@ const ALLGEMEINE_FRAGE =
  * Die Seiten einer Lektion: Einleitung, dann je Schluss eine Frage (sofern es
  * eine gibt) und die Auflösung. Die letzte Seite trägt das „Merke“.
  */
-export function lektionsSeiten(lektion: BrettLektion, name: Name): Seite[] {
+export function lektionsSeiten(lektion: BrettLektion, name: Name, tier: Tier): Seite[] {
   const raetsel = lektionsRaetsel(lektion);
   const { n, bereiche } = raetsel;
   const fertig = (zellen: Zelle[]) => zellen.filter((z) => z === HUND).length === n;
@@ -329,7 +347,7 @@ export function lektionsSeiten(lektion: BrettLektion, name: Name): Seite[] {
       gedacht,
       neu: hinweisZiele(hinweis),
       art: 'schluss',
-      text: hinweisText(hinweis, n, name),
+      text: hinweisText(hinweis, n, name, tier),
     });
   }
 
@@ -348,10 +366,14 @@ function quelleOhne(hinweis: Hinweis, gedacht: Seite['gedacht']): number[] {
   return hinweis.quelle.filter((feld) => !belegt.has(feld));
 }
 
-export function lektionsInhalt(lektion: Lektion, name: Name): TutorialInhalt<Seite> {
+export function lektionsInhalt(
+  lektion: Lektion,
+  name: Name,
+  tier: Tier,
+): TutorialInhalt<Seite> {
   return lektion.art === 'text'
     ? { art: 'punkte', punkte: lektion.punkte }
-    : { art: 'seiten', seiten: lektionsSeiten(lektion, name) };
+    : { art: 'seiten', seiten: lektionsSeiten(lektion, name, tier) };
 }
 
 /** Der erste Schluss, den eine Lektion zeigt – für das Prüfskript. */

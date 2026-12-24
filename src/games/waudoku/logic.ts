@@ -19,6 +19,7 @@
  * fertige Datei zusätzlich mit einer stumpfen Suche, die von den Kniffen
  * nichts weiß.
  */
+import { HUND_TIER, mitTier, type Tier } from './tiere';
 
 export type Schwierigkeit = 'leicht' | 'mittel' | 'schwer';
 
@@ -840,7 +841,21 @@ function aufzaehlen(teile: string[]): string {
  * Erklärt einen Tipp in einem oder zwei Sätzen. Die Namen der Bereiche kommen
  * vom Spiel, weil nur dort feststeht, welche Farbe welcher Bereich hat.
  */
-export function hinweisText(hinweis: Hinweis, n: number, bereichName: (b: number) => string): string {
+export function hinweisText(
+  hinweis: Hinweis,
+  n: number,
+  bereichName: (b: number) => string,
+  tier: Tier = HUND_TIER,
+): string {
+  return mitTier(hinweisVorlage(hinweis, n, bereichName), tier);
+}
+
+/** Der Tipptext mit Platzhaltern für das Tier, siehe `mitTier`. */
+function hinweisVorlage(
+  hinweis: Hinweis,
+  n: number,
+  bereichName: (b: number) => string,
+): string {
   const name = (e: Einheit) =>
     e.art === 'zeile'
       ? `Zeile ${e.index + 1}`
@@ -864,33 +879,33 @@ export function hinweisText(hinweis: Hinweis, n: number, bereichName: (b: number
       const schritte = hinweis.kette.map(
         (k, i) =>
           `${i === 0 ? 'Dann' : 'Daraufhin'} bliebe ${inName(k.einheit)} nur ein Feld, ` +
-          `also müsste dort Hund ${GEDACHT_NR[i + 1]} sitzen.`,
+          `also müsste dort {Tier} ${GEDACHT_NR[i + 1]} sitzen.`,
       );
       return [
-        `Angenommen, in ${ort(hinweis.feld)} säße ein Hund – der blasse Hund ` +
+        `Angenommen, in ${ort(hinweis.feld)} säße {ein|eine} {Tier} – {der|die} blasse {Tier} ` +
           `${GEDACHT_NR[0]}.`,
         ...schritte,
         `${schritte.length ? 'Am Ende' : 'Dann'} bliebe ${inName(hinweis.leer)} (leuchtet) ` +
-          `kein Platz mehr für einen Hund. Also sitzt auf ${GEDACHT_NR[0]} keiner – das Feld ` +
+          `kein Platz mehr für {einen|eine} {Tier}. Also sitzt auf ${GEDACHT_NR[0]} {keiner|keine} – das Feld ` +
           'bekommt ein ✕.',
       ].join(' ');
     }
 
     case 'verraten':
-      return `In ${ort(hinweis.hund)} sitzt ein Hund.`;
+      return `In ${ort(hinweis.hund)} sitzt {ein|eine} {Tier}.`;
 
     case 'einzeln': {
       const e = hinweis.einheit;
-      const besitz = e.art === 'bereich' ? 'sein' : 'ihr';
-      return `${e.art === 'bereich' ? 'Im' : 'In'} ${name(e)} ist nur noch ein Feld frei – dort sitzt ${besitz} Hund.`;
+      const besitz = e.art === 'bereich' ? '{sein|seine}' : '{ihr|ihre}';
+      return `${e.art === 'bereich' ? 'Im' : 'In'} ${name(e)} ist nur noch ein Feld frei – dort sitzt ${besitz} {Tier}.`;
     }
 
     case 'fegtLeer': {
       const eins = hinweis.weg.length === 1;
       return (
-        `Ein Hund ${eins ? `in ${ort(hinweis.weg[0])}` : 'auf einem der Felder'} mit dem ` +
-        `blassen Hund würde alle freien Felder ${inName(hinweis.ziel)} sperren (sie leuchten) – ` +
-        `dann bliebe dort kein Platz für einen Hund. ${eins ? 'Das Feld bekommt' : 'Die Felder bekommen'} ein ✕.`
+        `{Ein|Eine} {Tier} ${eins ? `in ${ort(hinweis.weg[0])}` : 'auf einem der Felder'} mit {dem|der} ` +
+        `blassen {Tier} würde alle freien Felder ${inName(hinweis.ziel)} sperren (sie leuchten) – ` +
+        `dann bliebe dort kein Platz für {einen|eine} {Tier}. ${eins ? 'Das Feld bekommt' : 'Die Felder bekommen'} ein ✕.`
       );
     }
 
@@ -901,12 +916,12 @@ export function hinweisText(hinweis: Hinweis, n: number, bereichName: (b: number
         const z = nach[0];
         if (v.art === 'bereich') {
           return (
-            `Der ${name(v)} hat nur noch freie Felder ${inName(z)}. Sein Hund sitzt also dort – ` +
+            `Der ${name(v)} hat nur noch freie Felder ${inName(z)}. {Sein|Seine} {Tier} sitzt also dort – ` +
             `die übrigen Felder von ${name(z)} bekommen ein ✕.`
           );
         }
         return (
-          `Die freien Felder von ${name(v)} liegen alle ${inName(z)}. Der Hund des Bereichs ` +
+          `Die freien Felder von ${name(v)} liegen alle ${inName(z)}. {Der|Die} {Tier} des Bereichs ` +
           `sitzt also ${inName(v)} – der Rest vom ${name(z)} bekommt ein ✕.`
         );
       }
@@ -915,7 +930,7 @@ export function hinweisText(hinweis: Hinweis, n: number, bereichName: (b: number
       const vonText = `Die ${plural[von[0].art]} ${aufzaehlen(von.map(wert))}`;
       const nachText = `den ${pluralDativ[nach[0].art]} ${aufzaehlen(nach.map(wert))}`;
       return (
-        `${vonText} haben nur noch freie Felder in ${nachText}. Ihre ${zahl} Hunde füllen ` +
+        `${vonText} haben nur noch freie Felder in ${nachText}. Ihre ${zahl} {Tiere} füllen ` +
         `diese ${zahl} ${plural[nach[0].art]} also ganz aus – alle anderen Felder dort ` +
         'bekommen ein ✕.'
       );

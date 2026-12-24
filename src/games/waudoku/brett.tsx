@@ -1,6 +1,7 @@
 /**
- * Was Spiel und Tutorial von "Waudoku" gleich zeichnen: Hundekopf, ✕, die
- * dicken Bereichsgrenzen und die Namen der Bereichsfarben.
+ * Was Spiel und Tutorial von "Waudoku" gleich zeichnen: ✕, die dicken
+ * Bereichsgrenzen und die Namen der Bereichsfarben. Die Tiere stehen in
+ * `tierbilder.tsx`.
  */
 import { spalteVon, zeileVon } from './logic';
 
@@ -36,33 +37,6 @@ export function randKlassen(bereiche: number[], n: number): string[] {
     if (c < n - 1 && bereiche[feld + 1] !== b) klassen.push('wau-rand-r');
     return klassen.join(' ');
   });
-}
-
-/**
- * Ein Hundekopf. `umriss` ist die Form für die Leiste oben: voll in der Farbe
- * seines Bereichs, sonst nur als Linie. Auf dem Brett hat er Fellfarben.
- */
-export function HundKopf({ voll, umriss = false }: { voll: boolean; umriss?: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 40 40"
-      className={`wau-kopf${umriss ? ' wau-kopf-marke' : ''}${voll ? ' wau-kopf-voll' : ''}`}
-      aria-hidden="true"
-    >
-      <ellipse className="wau-ohr" cx="9" cy="17" rx="5.5" ry="10" transform="rotate(18 9 17)" />
-      <ellipse className="wau-ohr" cx="31" cy="17" rx="5.5" ry="10" transform="rotate(-18 31 17)" />
-      <circle className="wau-fell" cx="20" cy="21" r="13" />
-      <ellipse className="wau-schnauze" cx="20" cy="27" rx="7.5" ry="5.5" />
-      <circle className="wau-auge" cx="15" cy="19" r="1.9" />
-      <circle className="wau-auge" cx="25" cy="19" r="1.9" />
-      {/* Das Maul ist zu, bis sich der Hund freut und kläfft. */}
-      <g className="wau-maul">
-        <ellipse className="wau-maul-innen" cx="20" cy="29.4" rx="3.4" ry="2.6" />
-        <ellipse className="wau-maul-zunge" cx="20" cy="30.6" rx="2" ry="1.2" />
-      </g>
-      <ellipse className="wau-nase" cx="20" cy="24.6" rx="2.8" ry="2" />
-    </svg>
-  );
 }
 
 /** Ein ✕, das das Feld fast ganz ausfüllt – als Schriftzeichen bliebe es zu klein. */
